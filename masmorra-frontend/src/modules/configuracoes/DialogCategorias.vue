@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { camposDoErro, mensagemDeErro } from '@/api/http'
+import BotaoAjuda from '@/components/comum/BotaoAjuda.vue'
+import DestaqueTutorial from '@/components/comum/DestaqueTutorial.vue'
 import ModalBase from '@/components/comum/ModalBase.vue'
+import TutorialSimples from '@/components/comum/TutorialSimples.vue'
+import { useTutorial } from '@/composables/useTutorial'
 import { estoqueApi, type Categoria } from '@/services/estoque/estoque'
 import { useAvisoStore } from '@/stores/aviso'
 import { useDialogoStore } from '@/stores/dialogo'
+import { TUTORIAL_CATEGORIAS } from './tutoriais'
 
 /** Categorias do cardápio: ordem (setas), onde aparecem (caixa / estoque), criar, editar e excluir. */
 const emit = defineEmits<{ fechar: [] }>()
+const { aberto: tutorialAberto, passo: passoTutorial, destaque, abrir: abrirTutorial, mostrar: mostrarNaTela, voltar: voltarAoTutorial } = useTutorial()
 const dialogo = useDialogoStore()
 const aviso = useAvisoStore()
 const categorias = ref<Categoria[]>([])
@@ -90,10 +96,11 @@ onMounted(atualizarLista)
 
 <template>
   <ModalBase titulo="Categorias" subtitulo="A ordem daqui é a ordem no caixa" largura="640px" @fechar="emit('fechar')">
+    <template #acoes><BotaoAjuda chave="categorias" rotulo="Como usar as categorias" @abrir="abrirTutorial" /></template>
     <div class="gerenciador">
       <div class="barra">
         <span class="contagem">{{ categorias.length }} {{ categorias.length === 1 ? 'categoria' : 'categorias' }}</span>
-        <button type="button" class="bt bt-primario novo" @click="nova">
+        <button type="button" data-tutorial="cat-nova" class="bt bt-primario novo" @click="nova">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Nova categoria
         </button>
@@ -110,7 +117,7 @@ onMounted(atualizarLista)
             <span v-if="c.ocultarPdv" class="chip-aj">Fora do caixa</span>
             <span v-if="c.ocultarEstoque" class="chip-aj">Fora do estoque</span>
           </span>
-          <span class="acoes-aj" @click.stop>
+          <span class="acoes-aj" :data-tutorial="i === 0 ? 'cat-ordem' : undefined" @click.stop>
             <button type="button" class="icone-aj" :disabled="i === 0 || movendo" :aria-label="`Subir ${c.nome}`" title="Subir" @click="mover(i, -1)">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
             </button>
@@ -156,6 +163,8 @@ onMounted(atualizarLista)
       </template>
     </ModalBase>
   </ModalBase>
+  <TutorialSimples v-if="tutorialAberto" v-model:passo="passoTutorial" titulo="Categorias" :passos="TUTORIAL_CATEGORIAS" @fechar="tutorialAberto = false" @mostrar="mostrarNaTela" />
+  <DestaqueTutorial v-if="destaque" :alvo="destaque.alvo" :titulo="destaque.titulo" :texto="destaque.texto" @voltar="voltarAoTutorial" />
 </template>
 
 <style scoped src="./ajustes.css"></style>

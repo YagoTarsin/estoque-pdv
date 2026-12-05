@@ -6,6 +6,7 @@ import ModalBase from '@/components/comum/ModalBase.vue'
 import { estoqueApi, NOMES_UNIDADE, saldoTexto, type Movimento, type Produto, type TipoPerda } from '@/services/estoque/estoque'
 import { useAvisoStore } from '@/stores/aviso'
 import { dataHora, lerNumero, moeda, paraCampo } from '@/utils/formatacao'
+import { precoMedio } from './calculos'
 
 /**
  * Entrada (compra), perda ou histórico de movimentações de um produto — visual novo.
@@ -17,7 +18,7 @@ const emit = defineEmits<{ fechar: []; salvo: [] }>()
 const aviso = useAvisoStore()
 
 const NOMES_MOV: Record<string, string> = {
-  ENTRADA: 'Entrada', BARRIL: 'Barril', VENDA: 'Venda', CONTA: 'Conta', DEVOLUCAO: 'Devolução',
+  ENTRADA: 'Entrada', PRODUCAO: 'Produção', BARRIL: 'Barril', VENDA: 'Venda', CONTA: 'Conta', DEVOLUCAO: 'Devolução',
   CANCELAMENTO: 'Cancelamento', PERDA: 'Perda', AJUSTE: 'Ajuste', CONTAGEM: 'Contagem',
 }
 
@@ -37,10 +38,7 @@ const qtd = computed(() => Math.max(lerNumero(quantidade.value) ?? 0, 0))
 const custoCompra = computed(() => lerNumero(custo.value) ?? props.produto.custoUnitario)
 const saldoDepois = computed(() => props.produto.quantidade + (props.modo === 'ENTRADA' ? qtd.value : -qtd.value))
 const custoPerda = computed(() => qtd.value * props.produto.custoUnitario)
-const novoMedio = computed(() => {
-  const saldo = Math.max(props.produto.quantidade, 0)
-  return saldo + qtd.value > 0 ? (saldo * props.produto.custoUnitario + qtd.value * custoCompra.value) / (saldo + qtd.value) : custoCompra.value
-})
+const novoMedio = computed(() => precoMedio(props.produto.quantidade, props.produto.custoUnitario, qtd.value, custoCompra.value))
 const tipoEscolhido = computed(() => tipos.value.find((t) => t.id === tipoId.value))
 
 onMounted(async () => {

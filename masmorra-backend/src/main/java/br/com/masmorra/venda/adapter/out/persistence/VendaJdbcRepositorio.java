@@ -6,6 +6,7 @@ import br.com.masmorra.venda.application.port.out.VendaRepositorio;
 import br.com.masmorra.venda.domain.model.Venda.Catalogo;
 import br.com.masmorra.venda.domain.model.Venda.CategoriaPdv;
 import br.com.masmorra.venda.domain.model.Venda.Detalhe;
+import br.com.masmorra.venda.domain.model.Venda.AdicionalPdv;
 import br.com.masmorra.venda.domain.model.Venda.ItemCatalogo;
 import br.com.masmorra.venda.domain.model.Venda.ItemVendido;
 import br.com.masmorra.venda.domain.model.Venda.PagamentoVenda;
@@ -27,26 +28,32 @@ class VendaJdbcRepositorio extends JdbcSuporte implements VendaRepositorio {
     }
 
     /**
-     * Disponibilidade (mesma regra do PDV antigo): produto sem saldo = ESGOTADO; composto com algum insumo abaixo do
-     * consumo de 1 unidade = SEM CHOPP (se o insumo for chopp) ou SEM INSUMO; combo sem N unidades do base = ESGOTADO.
+     * Disponibilidade: produto sem saldo = ESGOTADO; composto com algum ingrediente abaixo do consumo BRUTO de 1 unidade
+     * (líquido x fator de correção) = SEM CHOPP (se for chopp) ou SEM INSUMO; combo sem N unidades do base = ESGOTADO.
+     * {@code restam}: quantas unidades ainda saem com o estoque (composto: o ingrediente que acaba primeiro).
      */
     private static final String ITENS = """
             select 'PRODUTO' as tipo, p.id, p.nome, p.categoria_id, p.preco_venda, p.foto_key, p.centro_custo,
                    case when p.tipo = 'PRODUTO' then case when p.quantidade <= 0 then 'ESGOTADO' end
-                        else (select case when bool_or(i.tipo = 'CHOPP' and i.quantidade < f.quantidade) then 'SEM CHOPP'
-                                          when bool_or(i.quantidade < f.quantidade) then 'SEM INSUMO' end
+                        else (select case when bool_or(i.tipo = 'CHOPP' and i.quantidade < f.quantidade * f.fator_correcao) then 'SEM CHOPP'
+                                          when bool_or(i.quantidade < f.quantidade * f.fator_correcao) then 'SEM INSUMO' end
                                 from catalogo.ficha_item f join catalogo.produto i on i.id = f.insumo_id
                                where f.produto_id = p.id) end as motivo,
+                   case when p.tipo = 'PRODUTO' then greatest(floor(p.quantidade), 0)
+                        else (select greatest(floor(min(i.quantidade / (f.quantidade * f.fator_correcao))), 0)
+                                from catalogo.ficha_item f join catalogo.produto i on i.id = f.insumo_id
+                               where f.produto_id = p.id and f.quantidade > 0) end as restam,
                    coalesce(c.ordem, 999) as ordem
               from catalogo.produto p left join catalogo.categoria c on c.id = p.categoria_id and c.deleted_at is null
              where p.bar_id = :bar and p.deleted_at is null and p.tipo in ('PRODUTO', 'COMPOSTO') and not coalesce(c.ocultar_pdv, false)
             union all
             select 'COMBO', k.id, k.nome, k.categoria_id, k.preco_venda, coalesce(k.foto_key, b.foto_key), b.centro_custo,
-                   case when b.quantidade < k.quantidade_base then 'ESGOTADO' end, coalesce(c.ordem, 999)
+                   case when b.quantidade < k.quantidade_base then 'ESGOTADO' end,
+                   greatest(floor(b.quantidade / k.quantidade_base), 0), coalesce(c.ordem, 999)
               from catalogo.combo k join catalogo.produto b on b.id = k.produto_base_id
               left join catalogo.categoria c on c.id = k.categoria_id and c.deleted_at is null
              where k.bar_id = :bar and k.deleted_at is null and not coalesce(c.ocultar_pdv, false)
-             order by 9, 3
+             order by 10, 3
             """;
 
     @Override
@@ -55,10 +62,24 @@ class VendaJdbcRepositorio extends JdbcSuporte implements VendaRepositorio {
                 select id, nome from catalogo.categoria where bar_id = :bar and deleted_at is null and not ocultar_pdv
                  order by ordem, lower(nome)
                 """, p("bar", bar), (rs, i) -> new CategoriaPdv(uuid(rs, "id"), rs.getString("nome")));
+        java.util.Map<UUID, List<AdicionalPdv>> adicionais = new java.util.HashMap<>();
+        lista("""
+                select ap.produto_id, a.id, a.nome, a.preco_venda
+                  from catalogo.adicional a join catalogo.adicional_produto ap on ap.adicional_id = a.id
+                 where a.bar_id = :bar and a.deleted_at is null
+                 order by a.ordem, lower(a.nome)
+                """, p("bar", bar), (rs, i) -> {
+            adicionais.computeIfAbsent(uuid(rs, "produto_id"), k -> new java.util.ArrayList<>())
+                    .add(new AdicionalPdv(uuid(rs, "id"), rs.getString("nome"), rs.getBigDecimal("preco_venda")));
+            return 0;
+        });
         List<ItemCatalogo> itens = lista(ITENS, p("bar", bar), (rs, i) -> {
             String motivo = rs.getString("motivo");
-            return new ItemCatalogo(rs.getString("tipo"), uuid(rs, "id"), rs.getString("nome"), uuid(rs, "categoria_id"),
-                    rs.getBigDecimal("preco_venda"), rs.getString("foto_key"), rs.getString("centro_custo"), motivo == null, motivo);
+            UUID id = uuid(rs, "id");
+            String tipo = rs.getString("tipo");
+            return new ItemCatalogo(tipo, id, rs.getString("nome"), uuid(rs, "categoria_id"),
+                    rs.getBigDecimal("preco_venda"), rs.getString("foto_key"), rs.getString("centro_custo"), motivo == null, motivo,
+                    inteiro(rs, "restam"), "PRODUTO".equals(tipo) ? adicionais.getOrDefault(id, List.of()) : List.of());
         });
         return new Catalogo(categorias, itens);
     }
@@ -94,11 +115,11 @@ class VendaJdbcRepositorio extends JdbcSuporte implements VendaRepositorio {
 
     private List<ItemVendido> itens(UUID vendaId) {
         return lista("""
-                select tipo, produto_id, combo_id, nome, quantidade, preco_unitario, subtotal, centro_custo
+                select tipo, produto_id, combo_id, nome, quantidade, preco_unitario, subtotal, centro_custo, adicionais
                   from venda.venda_item where venda_id = :v order by nome
                 """, p("v", vendaId), (rs, i) -> new ItemVendido(rs.getString("tipo"), uuid(rs, "produto_id"), uuid(rs, "combo_id"),
                 rs.getString("nome"), rs.getInt("quantidade"), rs.getBigDecimal("preco_unitario"), rs.getBigDecimal("subtotal"),
-                rs.getString("centro_custo")));
+                rs.getString("centro_custo"), rs.getString("adicionais")));
     }
 
     private List<PagamentoVenda> pagamentos(UUID vendaId) {

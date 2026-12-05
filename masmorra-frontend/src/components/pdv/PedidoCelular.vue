@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { partesNome } from '@/services/vendas/vendas'
 import { onBeforeUnmount, onMounted } from 'vue'
 import FotoItem from '@/components/comum/FotoItem.vue'
 import { prenderVoltar } from '@/utils/voltar'
@@ -48,7 +49,7 @@ onBeforeUnmount(() => soltar?.())
         <div v-for="i in itens" :key="i.chave" class="item">
           <span class="mini"><FotoItem :chave="i.fotoKey" :alt="i.nome" /></span>
           <span class="info">
-            <strong>{{ i.nome }}</strong>
+            <strong>{{ partesNome(i.nome).base }}</strong><small v-if="partesNome(i.nome).extras" class="extras">{{ partesNome(i.nome).extras }}</small>
             <span>{{ moeda(i.preco) }} cada</span>
             <b>{{ moeda(i.preco * i.quantidade) }}</b>
           </span>
@@ -281,5 +282,12 @@ h1 {
 }
 .pagar:disabled {
   opacity: 0.45;
+}
+.extras {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cor-destaque);
+  white-space: normal;
 }
 </style>

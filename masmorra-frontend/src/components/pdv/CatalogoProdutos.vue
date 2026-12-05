@@ -2,8 +2,11 @@
 import { computed, ref } from 'vue'
 import FolhaEscolha from '@/components/comum/FolhaEscolha.vue'
 import FotoItem from '@/components/comum/FotoItem.vue'
+import Paginacao from '@/components/comum/Paginacao.vue'
+import EscolhaAdicionais from './EscolhaAdicionais.vue'
 import { useCelular } from '@/composables/useCelular'
-import { chaveItem, type Catalogo, type ItemCatalogo } from '@/services/vendas/vendas'
+import { usePaginacao } from '@/composables/usePaginacao'
+import { chaveItem, comAdicionais, type Catalogo, type ItemCatalogo } from '@/services/vendas/vendas'
 import { moeda } from '@/utils/formatacao'
 
 /**
@@ -42,6 +45,9 @@ const produtos = computed(() => {
   return (props.catalogo?.itens ?? []).filter((i) => (termo ? i.nome.toLowerCase().includes(termo) : !marcadas.value.size || (i.categoriaId !== null && marcadas.value.has(i.categoriaId))))
 })
 
+// 20 por página; muda de categoria ou busca → volta para a primeira
+const pag = usePaginacao(produtos, [() => props.busca, marcadas])
+
 /** "Todos" limpa a seleção; qualquer outra entra ou sai da seleção (sem nenhuma, volta a "Todos"). */
 function alternarCategoria(id: string | null) {
   if (id === null) {
@@ -58,8 +64,12 @@ function escolherCategoria(id: string) {
   marcadas.value = id ? new Set([id]) : new Set()
   folhaCategorias.value = false
 }
+/** Item com adicionais: primeiro escolhe as opções (Bacon extra, Sem gelo...), depois entra no pedido. */
+const escolhendo = ref<ItemCatalogo | null>(null)
 function adicionar(i: ItemCatalogo) {
-  if (i.disponivel && props.podeAdicionar) emit('adicionar', i)
+  if (!i.disponivel || !props.podeAdicionar) return
+  if (i.adicionais?.length) escolhendo.value = i
+  else emit('adicionar', i)
 }
 </script>
 
@@ -81,13 +91,14 @@ function adicionar(i: ItemCatalogo) {
     <p v-else class="resultado">{{ produtos.length }} resultado{{ produtos.length === 1 ? '' : 's' }} para “{{ busca }}”</p>
 
     <div class="grade">
-      <div v-for="i in produtos" :key="chaveItem(i)" class="produto" :class="{ escolhido: quantidade(i) > 0, indisponivel: !i.disponivel }">
+      <div v-for="i in pag.itens.value" :key="chaveItem(i)" class="produto" :class="{ escolhido: quantidade(i) > 0, indisponivel: !i.disponivel }">
         <!-- o cartão inteiro adiciona; o −/+ do celular fica por cima -->
         <button type="button" class="toque" :disabled="!i.disponivel || !podeAdicionar" :aria-label="`Adicionar ${i.nome}`" @click="adicionar(i)" />
         <span class="foto-card">
           <FotoItem :chave="i.fotoKey" :alt="i.nome" />
           <span v-if="quantidade(i) > 0" class="contador">{{ quantidade(i) }}</span>
           <span v-if="!i.disponivel" class="selo">{{ i.motivo === 'ESGOTADO' ? 'Esgotado' : i.motivo === 'SEM CHOPP' ? 'Sem chopp' : 'Sem insumo' }}</span>
+          <span v-else-if="i.restam != null && i.restam <= 5" class="restam">{{ i.restam === 1 ? 'Resta 1' : `Restam ${i.restam}` }}</span>
         </span>
         <span class="nome">{{ i.nome }}</span>
         <span class="rodape" :class="{ 'com-passo': celular && quantidade(i) > 0 }">
@@ -101,8 +112,15 @@ function adicionar(i: ItemCatalogo) {
         </span>
       </div>
     </div>
+    <Paginacao v-model:pagina="pag.pagina.value" :paginas="pag.paginas.value" :de="pag.de.value" :ate="pag.ate.value" :total="pag.total.value" rotulo="Páginas de produtos" />
     <p v-if="catalogo && !produtos.length" class="resultado">Nenhum produto encontrado.</p>
 
+    <EscolhaAdicionais
+      v-if="escolhendo"
+      :item="escolhendo"
+      @fechar="escolhendo = null"
+      @confirmar="(e) => { emit('adicionar', comAdicionais(escolhendo!, e)); escolhendo = null }"
+    />
     <FolhaEscolha
       v-if="folhaCategorias"
       titulo="Categorias"
@@ -276,6 +294,17 @@ function adicionar(i: ItemCatalogo) {
   color: var(--cor-perigo);
   font-size: 12px;
   font-weight: 600;
+}
+.restam {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--cor-painel);
+  color: var(--cor-alerta);
+  font-size: 12px;
+  font-weight: 700;
 }
 .nome {
   min-height: 36px;

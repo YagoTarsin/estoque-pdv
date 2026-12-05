@@ -14,6 +14,7 @@
   --cor-pix: #ab47bc;
   --cor-consumo: #5b9bd5;
   --cor-sombra: rgba(0, 0, 0, 0.45);
+  --cor-veu-destaque: rgba(0, 0, 0, 0.62);
 
   /* gráficos (Finanças): categóricas em ordem fixa, validadas para daltonismo sobre o painel escuro */
   --viz-1: #338ced;
@@ -52,6 +53,7 @@
   --cor-pix: #7b1fa2;
   --cor-consumo: #2f6ea8;
   --cor-sombra: rgba(0, 0, 0, 0.15);
+  --cor-veu-destaque: rgba(0, 0, 0, 0.5);
   --viz-1: #257de0;
   --viz-2: #f47230;
   --viz-3: #00b894;

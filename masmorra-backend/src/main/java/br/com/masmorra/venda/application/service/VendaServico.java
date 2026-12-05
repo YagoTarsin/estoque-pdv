@@ -67,7 +67,7 @@ public class VendaServico {
         Map<String, ItemPedido> pedidos = new LinkedHashMap<>();
         for (ItemPedido i : f.itens()) {
             if (i.quantidade() == null || i.quantidade() <= 0) throw ValidacaoException.campo("itens", "Quantidade inválida.");
-            String chave = i.tipo() + ":" + ("COMBO".equals(i.tipo()) ? i.comboId() : i.produtoId());
+            String chave = i.tipo() + ":" + ("COMBO".equals(i.tipo()) ? i.comboId() : i.produtoId()) + ":" + BaixaEstoque.texto(adicionaisDo(i));
             quantidades.merge(chave, i.quantidade(), Integer::sum);
             pedidos.putIfAbsent(chave, i);
         }
@@ -85,12 +85,14 @@ public class VendaServico {
         List<RegistroVenda.ItemGravar> itens = new ArrayList<>();
         List<FilaImpressao.LinhaProducao> producao = new ArrayList<>();
         int idx = 0;
-        for (String chave : pedidos.keySet()) {
+        for (Map.Entry<String, ItemPedido> e : pedidos.entrySet()) {
             Precificado pr = precos.get(idx++);
-            int qtd = quantidades.get(chave);
-            BigDecimal custo = estoque.baixar(ctx.barId(), new BaixaEstoque.Item(pr.tipo(), pr.produtoId(), pr.comboId(), qtd),
+            int qtd = quantidades.get(e.getKey());
+            List<UUID> adicionais = adicionaisDo(e.getValue());
+            BigDecimal custo = estoque.baixar(ctx.barId(), new BaixaEstoque.Item(pr.tipo(), pr.produtoId(), pr.comboId(), qtd, adicionais),
                     new BaixaEstoque.Origem("VENDA", vendaId, ctx.usuario()));
-            itens.add(new RegistroVenda.ItemGravar(pr.tipo(), pr.produtoId(), pr.comboId(), pr.nome(), qtd, pr.preco(), custo, pr.centroCusto()));
+            itens.add(new RegistroVenda.ItemGravar(pr.tipo(), pr.produtoId(), pr.comboId(), pr.nome(), qtd, pr.preco(), custo, pr.centroCusto(),
+                    BaixaEstoque.texto(adicionais)));
             producao.add(new FilaImpressao.LinhaProducao(qtd, pr.nome(), pr.centroCusto()));
         }
         long numero = registro.gravar(new RegistroVenda.NovaVenda(vendaId, ctx.barId(), "BALCAO",
@@ -123,7 +125,7 @@ public class VendaServico {
         if ("CANCELADA".equals(v.situacao())) throw new NegocioException("Esta venda já foi cancelada.");
         new Validador().texto("motivo", f == null ? null : f.motivo(), 200, null).lancar();
         for (ItemVendido i : v.itens()) {
-            estoque.devolver(bar, new BaixaEstoque.Item(i.tipo(), i.produtoId(), i.comboId(), i.quantidade()),
+            estoque.devolver(bar, new BaixaEstoque.Item(i.tipo(), i.produtoId(), i.comboId(), i.quantidade(), BaixaEstoque.ids(i.adicionais())),
                     new BaixaEstoque.Origem("CANCELAMENTO", id, usuario));
         }
         repo.cancelar(bar, id, usuario, f == null ? null : Validador.limpo(f.motivo()));
@@ -136,6 +138,15 @@ public class VendaServico {
             return repo.precoCombo(bar, i.comboId()).orElseThrow(() -> ValidacaoException.campo("itens", "Combo não encontrado."));
         }
         if (!"PRODUTO".equals(i.tipo()) || i.produtoId() == null) throw ValidacaoException.campo("itens", "Item inválido.");
-        return repo.precoProduto(bar, i.produtoId()).orElseThrow(() -> ValidacaoException.campo("itens", "Produto não encontrado ou não vendável."));
+        Precificado base = repo.precoProduto(bar, i.produtoId()).orElseThrow(() -> ValidacaoException.campo("itens", "Produto não encontrado ou não vendável."));
+        List<BaixaEstoque.Adicional> adicionais = estoque.adicionais(bar, i.produtoId(), adicionaisDo(i));
+        if (adicionais.isEmpty()) return base;
+        return new Precificado(base.tipo(), base.produtoId(), base.comboId(), BaixaEstoque.nomeCom(base.nome(), adicionais),
+                BaixaEstoque.precoCom(base.preco(), adicionais), base.centroCusto());
+    }
+
+    /** Adicionais só valem para produto (combo não tem). */
+    private static List<UUID> adicionaisDo(ItemPedido i) {
+        return "PRODUTO".equals(i.tipo()) && i.adicionais() != null ? i.adicionais().stream().distinct().sorted().toList() : List.of();
     }
 }

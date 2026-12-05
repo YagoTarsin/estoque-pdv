@@ -1,6 +1,6 @@
 import { http } from '@/api/http'
 
-export type TipoProduto = 'PRODUTO' | 'COMPOSTO' | 'INSUMO' | 'CHOPP'
+export type TipoProduto = 'PRODUTO' | 'COMPOSTO' | 'INSUMO' | 'CHOPP' | 'PREPARO'
 export type Unidade = 'UN' | 'ML' | 'G'
 export type CentroCusto = 'BAR' | 'COZINHA' | 'EVENTOS' | 'CUSTOS_FIXOS'
 
@@ -101,7 +101,7 @@ export function urlFoto(chave: string | null | undefined): string | null {
   return chave ? `/api/arquivos?chave=${encodeURIComponent(chave)}` : null
 }
 
-export const NOMES_TIPO: Record<TipoProduto, string> = { PRODUTO: 'Produto', COMPOSTO: 'Com ficha técnica', INSUMO: 'Insumo', CHOPP: 'Chopp' }
+export const NOMES_TIPO: Record<TipoProduto, string> = { PRODUTO: 'Produto', COMPOSTO: 'Com ficha técnica', INSUMO: 'Insumo', CHOPP: 'Chopp', PREPARO: 'Pré-preparo' }
 export const NOMES_UNIDADE: Record<Unidade, string> = { UN: 'un', ML: 'ml', G: 'g' }
 export const NOMES_CENTRO: Record<CentroCusto, string> = { BAR: 'Bar', COZINHA: 'Cozinha', EVENTOS: 'Eventos', CUSTOS_FIXOS: 'Custos fixos' }
 

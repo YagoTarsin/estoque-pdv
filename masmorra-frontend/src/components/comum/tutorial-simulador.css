@@ -1,0 +1,135 @@
+/* Simuladores dos tutoriais de Caixa, Contas e Estoque (importado scoped, junto com tutorial.css). */
+.dupla {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.controles {
+  display: grid;
+  gap: 12px;
+}
+.bom {
+  color: var(--cor-sucesso);
+}
+.ruim {
+  color: var(--cor-perigo);
+}
+.sobra {
+  color: var(--cor-info);
+}
+.resultado {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--cor-painel);
+  font-size: 15px;
+  font-weight: 700;
+}
+.resultado.bom {
+  background: color-mix(in srgb, var(--cor-sucesso) 14%, transparent);
+}
+.resultado.ruim {
+  background: color-mix(in srgb, var(--cor-perigo) 14%, transparent);
+}
+.resultado.sobra {
+  background: color-mix(in srgb, var(--cor-info) 14%, transparent);
+}
+.resultado.alerta {
+  color: var(--cor-alerta);
+  background: color-mix(in srgb, var(--cor-alerta) 14%, transparent);
+}
+/* botões de escolha (tipo de desconto, sangria/reforço, notas) */
+.alterna {
+  display: inline-flex;
+  justify-self: start;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--cor-painel);
+}
+.alterna button {
+  min-width: 44px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--cor-texto-apagado);
+  font-weight: 700;
+  cursor: pointer;
+}
+.alterna button.ativa {
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+.notas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.notas button {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 999px;
+  background: var(--cor-painel);
+  color: var(--cor-texto);
+  font-weight: 600;
+  cursor: pointer;
+}
+.notas button.ativa {
+  border-color: var(--cor-chopp);
+  color: var(--cor-chopp);
+}
+/* tabelinha de conferência (esperado × contado) */
+.conf {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.conf li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--cor-painel);
+  font-size: 14px;
+}
+.conf small {
+  color: var(--cor-texto-apagado);
+}
+.conf li > span:first-child small {
+  display: block;
+  font-size: 12.5px;
+}
+.conf b {
+  white-space: nowrap;
+}
+.teclas {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 0;
+  font-size: 14px;
+}
+.teclas kbd {
+  justify-self: start;
+  min-width: 34px;
+  padding: 3px 8px;
+  border: 1px solid var(--cor-linha);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--cor-painel);
+  font: 700 12.5px/1.2 inherit;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .dupla {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

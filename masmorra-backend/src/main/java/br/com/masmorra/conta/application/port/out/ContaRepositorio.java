@@ -27,9 +27,9 @@ public interface ContaRepositorio {
     Optional<Precificado> precoCombo(UUID bar, UUID comboId);
 
     /** Linha já existente do mesmo item com o mesmo preço (lançar de novo soma nela). */
-    Optional<UUID> linhaIgual(UUID contaId, String tipo, UUID produtoId, UUID comboId, BigDecimal preco);
+    Optional<UUID> linhaIgual(UUID contaId, String tipo, UUID produtoId, UUID comboId, BigDecimal preco, String adicionais);
 
-    void inserirItem(UUID contaId, UUID id, Precificado p, int quantidade, String usuario);
+    void inserirItem(UUID contaId, UUID id, Precificado p, int quantidade, String usuario, String adicionais);
 
     void somarItem(UUID itemId, int delta);
 

@@ -131,7 +131,7 @@ async function salvarMeta() {
       <span class="ver"><template v-if="!celular">Ver contas a pagar </template>→</span>
     </button>
 
-    <div class="fin-kpis">
+    <div data-tutorial="fin-kpis" class="fin-kpis">
       <Kpi rotulo="Faturamento" :valor="moeda(atual?.receitaLiquida)" :variacao="atual && anterior ? variacao(atual.receitaLiquida, anterior.receitaLiquida) : null" :comparacao="intervalo.comparacao" />
       <Kpi rotulo="Lucro líquido" :valor="moeda(atual?.resultado)" :tom="(atual?.resultado ?? 0) < 0 ? 'neg' : undefined" :variacao="atual && anterior ? variacao(atual.resultado, anterior.resultado) : null" :comparacao="intervalo.comparacao" />
       <Kpi rotulo="Margem líquida" :valor="pct(atual?.margemLiquida)" pp :variacao="atual && anterior && anterior.receitaLiquida ? atual.margemLiquida - anterior.margemLiquida : null" :comparacao="intervalo.comparacao" />
@@ -140,7 +140,7 @@ async function salvarMeta() {
     </div>
 
     <div class="fin-duas">
-      <section class="fin-cartao">
+      <section data-tutorial="fin-dias" class="fin-cartao">
         <header class="fin-cab">
           <div>
             <h2>Receita e lucro por dia</h2>
@@ -150,7 +150,7 @@ async function salvarMeta() {
         <GraficoDias :dias="dias" :altura="celular ? 190 : 240" />
       </section>
 
-      <section class="fin-cartao meta">
+      <section data-tutorial="fin-meta" class="fin-cartao meta">
         <header class="fin-cab">
           <div>
             <h2>Meta de {{ nomeMes(intervalo.mes).split(' de ')[0] }}</h2>
@@ -202,7 +202,7 @@ async function salvarMeta() {
     </div>
 
     <div class="fin-duas">
-      <section class="fin-cartao">
+      <section data-tutorial="fin-cascata" class="fin-cartao">
         <header class="fin-cab">
           <div>
             <h2>Para onde foi o dinheiro</h2>
@@ -220,7 +220,7 @@ async function salvarMeta() {
         <p v-else class="fin-vazio">Sem vendas no período.</p>
       </section>
 
-      <section class="fin-cartao">
+      <section data-tutorial="fin-formas" class="fin-cartao">
         <header class="fin-cab">
           <div>
             <h2>Formas de pagamento</h2>

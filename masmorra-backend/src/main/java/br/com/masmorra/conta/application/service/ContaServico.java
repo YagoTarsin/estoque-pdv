@@ -96,10 +96,12 @@ public class ContaServico {
         for (ItemLancamento i : f.itens()) {
             if (i.quantidade() == null || i.quantidade() <= 0) throw ValidacaoException.campo("itens", "Quantidade inválida.");
             Precificado pr = precificar(op.barId(), i);
-            UUID linha = repo.linhaIgual(id, pr.tipo(), pr.produtoId(), pr.comboId(), pr.preco()).orElse(null);
+            List<UUID> adicionais = adicionaisDo(i);
+            String texto = BaixaEstoque.texto(adicionais);
+            UUID linha = repo.linhaIgual(id, pr.tipo(), pr.produtoId(), pr.comboId(), pr.preco(), texto).orElse(null);
             if (linha != null) repo.somarItem(linha, i.quantidade());
-            else repo.inserirItem(id, linha = Ids.novo(), pr, i.quantidade(), op.nome());
-            estoque.baixar(op.barId(), new BaixaEstoque.Item(pr.tipo(), pr.produtoId(), pr.comboId(), i.quantidade()),
+            else repo.inserirItem(id, linha = Ids.novo(), pr, i.quantidade(), op.nome(), texto);
+            estoque.baixar(op.barId(), new BaixaEstoque.Item(pr.tipo(), pr.produtoId(), pr.comboId(), i.quantidade(), adicionais),
                     new BaixaEstoque.Origem("CONTA", id, op.nome()));
             producao.add(new FilaImpressao.LinhaProducao(i.quantidade(), pr.nome(), pr.centroCusto()));
         }
@@ -116,7 +118,8 @@ public class ContaServico {
         int nova = item.quantidade() + delta;
         if (nova <= 0) return remover(op, id, itemId);
         repo.somarItem(itemId, delta);
-        BaixaEstoque.Item baixa = new BaixaEstoque.Item(item.tipo(), item.produtoId(), item.comboId(), Math.abs(delta));
+        BaixaEstoque.Item baixa = new BaixaEstoque.Item(item.tipo(), item.produtoId(), item.comboId(), Math.abs(delta),
+                BaixaEstoque.ids(item.adicionais()));
         if (delta > 0) {
             estoque.baixar(op.barId(), baixa, new BaixaEstoque.Origem("CONTA", id, op.nome()));
             Precificado pr = new Precificado(item.tipo(), item.produtoId(), item.comboId(), item.nome(), item.precoUnitario(), null);
@@ -133,7 +136,8 @@ public class ContaServico {
         aberta(op.barId(), id);
         Item item = repo.item(id, itemId).orElseThrow(() -> new NaoEncontradoException("Item não encontrado"));
         repo.removerItem(itemId);
-        estoque.devolver(op.barId(), new BaixaEstoque.Item(item.tipo(), item.produtoId(), item.comboId(), item.quantidade()),
+        estoque.devolver(op.barId(), new BaixaEstoque.Item(item.tipo(), item.produtoId(), item.comboId(), item.quantidade(),
+                        BaixaEstoque.ids(item.adicionais())),
                 new BaixaEstoque.Origem("DEVOLUCAO", id, op.nome()));
         return detalhe(op.barId(), id);
     }
@@ -149,9 +153,9 @@ public class ContaServico {
         List<Pagamentos.Linha> pagamentos = Pagamentos.validar(f.pagamentos(), total);
         List<RegistroVenda.ItemGravar> itens = new ArrayList<>();
         for (Item i : c.itens()) {
-            BaixaEstoque.Item ref = new BaixaEstoque.Item(i.tipo(), i.produtoId(), i.comboId(), i.quantidade());
+            BaixaEstoque.Item ref = new BaixaEstoque.Item(i.tipo(), i.produtoId(), i.comboId(), i.quantidade(), BaixaEstoque.ids(i.adicionais()));
             itens.add(new RegistroVenda.ItemGravar(i.tipo(), i.produtoId(), i.comboId(), i.nome(), i.quantidade(), i.precoUnitario(),
-                    estoque.custoUnitario(op.barId(), ref).setScale(6, RoundingMode.HALF_UP), centro(op.barId(), i)));
+                    estoque.custoUnitario(op.barId(), ref).setScale(6, RoundingMode.HALF_UP), centro(op.barId(), i), i.adicionais()));
         }
         UUID vendaId = Ids.novo();
         if (!repo.encerrar(op.barId(), id, "ABERTA".equals(c.situacao()) ? "FECHADA" : c.situacao(), null, op.nome())) {
@@ -172,7 +176,8 @@ public class ContaServico {
         if (f.tipoPerdaId() == null || !repo.tipoPerdaExiste(op.barId(), f.tipoPerdaId()))
             throw ValidacaoException.campo("tipoPerdaId", "Escolha o tipo de perda.");
         for (Item i : c.itens()) {
-            BigDecimal custo = estoque.custoUnitario(op.barId(), new BaixaEstoque.Item(i.tipo(), i.produtoId(), i.comboId(), i.quantidade()))
+            BigDecimal custo = estoque.custoUnitario(op.barId(), new BaixaEstoque.Item(i.tipo(), i.produtoId(), i.comboId(), i.quantidade(),
+                            BaixaEstoque.ids(i.adicionais())))
                     .multiply(BigDecimal.valueOf(i.quantidade())).setScale(2, RoundingMode.HALF_UP);
             repo.inserirPerda(op.barId(), f.tipoPerdaId(), i, custo, id, op.nome());
         }
@@ -204,7 +209,15 @@ public class ContaServico {
             return repo.precoCombo(bar, i.comboId()).orElseThrow(() -> ValidacaoException.campo("itens", "Combo não encontrado."));
         }
         if (!"PRODUTO".equals(i.tipo()) || i.produtoId() == null) throw ValidacaoException.campo("itens", "Item inválido.");
-        return repo.precoProduto(bar, i.produtoId()).orElseThrow(() -> ValidacaoException.campo("itens", "Produto não encontrado ou não vendável."));
+        Precificado base = repo.precoProduto(bar, i.produtoId()).orElseThrow(() -> ValidacaoException.campo("itens", "Produto não encontrado ou não vendável."));
+        List<BaixaEstoque.Adicional> adicionais = estoque.adicionais(bar, i.produtoId(), adicionaisDo(i));
+        if (adicionais.isEmpty()) return base;
+        return new Precificado(base.tipo(), base.produtoId(), base.comboId(), BaixaEstoque.nomeCom(base.nome(), adicionais),
+                BaixaEstoque.precoCom(base.preco(), adicionais), base.centroCusto());
+    }
+
+    private static List<UUID> adicionaisDo(ItemLancamento i) {
+        return "PRODUTO".equals(i.tipo()) && i.adicionais() != null ? i.adicionais().stream().distinct().sorted().toList() : List.of();
     }
 
     private String centro(UUID bar, Item i) {

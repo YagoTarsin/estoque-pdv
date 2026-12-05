@@ -58,7 +58,7 @@ const unidade = (u: string) => (u === 'UN' ? 'un' : u.toLowerCase())
 
 <template>
   <div class="secao" :class="{ carregando }">
-    <div class="fin-kpis quatro">
+    <div data-tutorial="fin-perdas" class="fin-kpis quatro">
       <Kpi rotulo="Custo das perdas" :valor="moeda(atual?.custoPerdas)" inverso :variacao="atual && anterior ? variacao(atual.custoPerdas, anterior.custoPerdas) : null" :comparacao="intervalo.comparacao" />
       <Kpi rotulo="Deixou de faturar" :valor="moeda(atual?.receitaPotencial)" :detalhe="'se esses itens tivessem sido vendidos'" />
       <Kpi rotulo="Sobre o faturamento" :valor="sobreFaturamento === null ? '—' : pct(sobreFaturamento)" :detalhe="`${atual?.ocorrencias ?? 0} ${atual?.ocorrencias === 1 ? 'ocorrência' : 'ocorrências'}`" />

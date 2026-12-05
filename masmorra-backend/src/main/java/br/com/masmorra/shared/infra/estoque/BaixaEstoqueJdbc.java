@@ -2,6 +2,7 @@ package br.com.masmorra.shared.infra.estoque;
 
 import br.com.masmorra.shared.domain.Ids;
 import br.com.masmorra.shared.domain.NaoEncontradoException;
+import br.com.masmorra.shared.domain.ValidacaoException;
 import br.com.masmorra.shared.domain.estoque.BaixaEstoque;
 import br.com.masmorra.shared.infra.persistence.JdbcSuporte;
 import br.com.masmorra.shared.infra.security.UsuarioAutenticado;
@@ -20,7 +21,11 @@ class BaixaEstoqueJdbc extends JdbcSuporte implements BaixaEstoque {
     private record Produto(UUID id, String tipo, BigDecimal custo) {
     }
 
-    private record Insumo(UUID insumoId, BigDecimal quantidade) {
+    /** Linha da ficha (ou do adicional): {@code quantidade} líquida x {@code fator} = o que sai do estoque. */
+    private record Insumo(UUID insumoId, BigDecimal quantidade, BigDecimal fator) {
+        BigDecimal bruta() {
+            return quantidade.multiply(fator);
+        }
     }
 
     private record Combo(UUID produtoBaseId, int quantidadeBase) {
@@ -39,7 +44,11 @@ class BaixaEstoqueJdbc extends JdbcSuporte implements BaixaEstoque {
             Combo c = combo(barId, item.comboId());
             return custoProduto(barId, c.produtoBaseId()).multiply(BigDecimal.valueOf(c.quantidadeBase()));
         }
-        return custoProduto(barId, item.produtoId());
+        BigDecimal custo = custoProduto(barId, item.produtoId());
+        for (UUID a : item.adicionais()) {
+            for (Insumo i : itensAdicional(a)) custo = custo.add(custoProduto(barId, i.insumoId()).multiply(i.bruta()));
+        }
+        return custo;
     }
 
     @Override
@@ -50,6 +59,7 @@ class BaixaEstoqueJdbc extends JdbcSuporte implements BaixaEstoque {
             consumirProduto(barId, c.produtoBaseId(), BigDecimal.valueOf((long) item.quantidade() * c.quantidadeBase()), origem, true);
         } else {
             consumirProduto(barId, item.produtoId(), BigDecimal.valueOf(item.quantidade()), origem, true);
+            consumirAdicionais(barId, item, origem, true);
         }
         return custo.setScale(6, RoundingMode.HALF_UP);
     }
@@ -61,6 +71,30 @@ class BaixaEstoqueJdbc extends JdbcSuporte implements BaixaEstoque {
             consumirProduto(barId, c.produtoBaseId(), BigDecimal.valueOf((long) item.quantidade() * c.quantidadeBase()), origem, false);
         } else {
             consumirProduto(barId, item.produtoId(), BigDecimal.valueOf(item.quantidade()), origem, false);
+            consumirAdicionais(barId, item, origem, false);
+        }
+    }
+
+    @Override
+    public List<Adicional> adicionais(UUID barId, UUID produtoId, List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        List<UUID> unicos = ids.stream().distinct().toList();
+        List<Adicional> achados = lista("""
+                select a.id, a.nome, a.preco_venda from catalogo.adicional a
+                  join catalogo.adicional_produto ap on ap.adicional_id = a.id and ap.produto_id = :produto
+                 where a.bar_id = :bar and a.deleted_at is null and a.id in (:ids)
+                 order by a.ordem, lower(a.nome)
+                """, p("bar", barId).e("produto", produtoId).e("ids", unicos),
+                (rs, i) -> new Adicional(uuid(rs, "id"), rs.getString("nome"), rs.getBigDecimal("preco_venda")));
+        if (achados.size() != unicos.size()) throw ValidacaoException.campo("itens", "Adicional que não existe ou não vale para este item.");
+        return achados;
+    }
+
+    private void consumirAdicionais(UUID barId, Item item, Origem origem, boolean baixa) {
+        for (UUID a : item.adicionais()) {
+            for (Insumo i : itensAdicional(a)) {
+                consumirProduto(barId, i.insumoId(), i.bruta().multiply(BigDecimal.valueOf(item.quantidade())), origem, baixa);
+            }
         }
     }
 
@@ -70,7 +104,7 @@ class BaixaEstoqueJdbc extends JdbcSuporte implements BaixaEstoque {
         Produto p = produto(barId, produtoId);
         if ("COMPOSTO".equals(p.tipo())) {
             for (Insumo f : ficha(produtoId)) {
-                consumirProduto(barId, f.insumoId(), f.quantidade().multiply(quantidade), origem, baixa);
+                consumirProduto(barId, f.insumoId(), f.bruta().multiply(quantidade), origem, baixa);
             }
             return;
         }
@@ -146,8 +180,13 @@ class BaixaEstoqueJdbc extends JdbcSuporte implements BaixaEstoque {
     }
 
     private List<Insumo> ficha(UUID produtoId) {
-        return lista("select insumo_id, quantidade from catalogo.ficha_item where produto_id = :p order by ordem, created_at",
-                p("p", produtoId), (rs, i) -> new Insumo(uuid(rs, "insumo_id"), rs.getBigDecimal("quantidade")));
+        return lista("select insumo_id, quantidade, fator_correcao from catalogo.ficha_item where produto_id = :p order by ordem, created_at",
+                p("p", produtoId), (rs, i) -> new Insumo(uuid(rs, "insumo_id"), rs.getBigDecimal("quantidade"), rs.getBigDecimal("fator_correcao")));
+    }
+
+    private List<Insumo> itensAdicional(UUID adicionalId) {
+        return lista("select insumo_id, quantidade, fator_correcao from catalogo.adicional_item where adicional_id = :a order by ordem",
+                p("a", adicionalId), (rs, i) -> new Insumo(uuid(rs, "insumo_id"), rs.getBigDecimal("quantidade"), rs.getBigDecimal("fator_correcao")));
     }
 
     private Combo combo(UUID barId, UUID id) {
@@ -160,7 +199,7 @@ class BaixaEstoqueJdbc extends JdbcSuporte implements BaixaEstoque {
         Produto p = produto(barId, produtoId);
         if (!"COMPOSTO".equals(p.tipo())) return p.custo();
         BigDecimal total = BigDecimal.ZERO;
-        for (Insumo f : ficha(produtoId)) total = total.add(custoProduto(barId, f.insumoId()).multiply(f.quantidade()));
+        for (Insumo f : ficha(produtoId)) total = total.add(custoProduto(barId, f.insumoId()).multiply(f.bruta()));
         return total;
     }
 }

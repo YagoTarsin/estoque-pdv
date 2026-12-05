@@ -6,6 +6,7 @@ import ModalBase from '@/components/comum/ModalBase.vue'
 import { comprimirImagem, estoqueApi, NOMES_CENTRO, NOMES_TIPO, NOMES_UNIDADE, type Categoria, type CentroCusto, type Produto, type ProdutoForm, type TipoProduto, type Unidade } from '@/services/estoque/estoque'
 import { useAvisoStore } from '@/stores/aviso'
 import { lerNumero, moeda, paraCampo } from '@/utils/formatacao'
+import { margemPercentual, nivelMargem as faixaMargem } from './calculos'
 
 /**
  * Cadastrar / editar produto — visual novo.
@@ -48,8 +49,8 @@ const custoFicha = computed(() => ficha.value.reduce((s, l) => s + custoLinha(l)
 /** Margem sobre o preço de venda, calculada enquanto digita. */
 const venda = computed(() => lerNumero(f.value.precoVenda) ?? 0)
 const custo = computed(() => (f.value.tipo === 'COMPOSTO' ? custoFicha.value : lerNumero(f.value.precoCusto) ?? 0))
-const margem = computed(() => (venda.value > 0 ? Math.round(((venda.value - custo.value) / venda.value) * 100) : null))
-const nivelMargem = computed(() => (margem.value === null ? '' : margem.value < 20 ? 'baixa' : margem.value < 45 ? 'media' : 'boa'))
+const margem = computed(() => margemPercentual(venda.value, custo.value))
+const nivelMargem = computed(() => faixaMargem(margem.value))
 
 const subtitulo = computed(() => {
   if (!editando.value) return 'Preencha os dados do produto'

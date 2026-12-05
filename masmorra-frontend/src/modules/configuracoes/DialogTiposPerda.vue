@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { mensagemDeErro } from '@/api/http'
+import BotaoAjuda from '@/components/comum/BotaoAjuda.vue'
+import DestaqueTutorial from '@/components/comum/DestaqueTutorial.vue'
 import ModalBase from '@/components/comum/ModalBase.vue'
+import TutorialSimples from '@/components/comum/TutorialSimples.vue'
+import { useTutorial } from '@/composables/useTutorial'
 import { estoqueApi, type TipoPerda } from '@/services/estoque/estoque'
 import { useAvisoStore } from '@/stores/aviso'
 import { useDialogoStore } from '@/stores/dialogo'
+import { TUTORIAL_TIPOS_PERDA } from './tutoriais'
 
 /** Motivos de perda usados no Estoque e no "fechar conta como perda". Os do sistema não podem ser excluídos. */
 const emit = defineEmits<{ fechar: [] }>()
+const { aberto: tutorialAberto, passo: passoTutorial, destaque, abrir: abrirTutorial, mostrar: mostrarNaTela, voltar: voltarAoTutorial } = useTutorial()
 const dialogo = useDialogoStore()
 const aviso = useAvisoStore()
 const tipos = ref<TipoPerda[]>([])
@@ -52,10 +58,11 @@ onMounted(atualizarLista)
 
 <template>
   <ModalBase titulo="Tipos de perda" subtitulo="Motivos para registrar perdas e consumo da casa" largura="560px" @fechar="emit('fechar')">
+    <template #acoes><BotaoAjuda chave="tipos-perda" rotulo="Como usar os tipos de perda" @abrir="abrirTutorial" /></template>
     <div class="gerenciador">
       <div class="barra">
         <span class="contagem">{{ tipos.length }} {{ tipos.length === 1 ? 'tipo' : 'tipos' }}</span>
-        <button type="button" class="bt bt-primario novo" @click="novo = { nome: '', consumoProprio: false }">
+        <button type="button" data-tutorial="perda-novo" class="bt bt-primario novo" @click="novo = { nome: '', consumoProprio: false }">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Novo tipo
         </button>
@@ -104,6 +111,8 @@ onMounted(atualizarLista)
       </template>
     </ModalBase>
   </ModalBase>
+  <TutorialSimples v-if="tutorialAberto" v-model:passo="passoTutorial" titulo="Tipos de perda" :passos="TUTORIAL_TIPOS_PERDA" @fechar="tutorialAberto = false" @mostrar="mostrarNaTela" />
+  <DestaqueTutorial v-if="destaque" :alvo="destaque.alvo" :titulo="destaque.titulo" :texto="destaque.texto" @voltar="voltarAoTutorial" />
 </template>
 
 <style scoped src="./ajustes.css"></style>

@@ -10,7 +10,6 @@ import DialogAparencia from './DialogAparencia.vue'
 import DialogCategorias from './DialogCategorias.vue'
 import DialogCombos from './DialogCombos.vue'
 import DialogCozinha from './DialogCozinha.vue'
-import DialogFichaTecnica from './DialogFichaTecnica.vue'
 import DialogImpressora from './DialogImpressora.vue'
 import DialogLogotipo from './DialogLogotipo.vue'
 import DialogTiposPerda from './DialogTiposPerda.vue'
@@ -64,8 +63,8 @@ const grupos = computed<{ id: string; nome: string; itens: Item[] }[]>(() => [
       { id: 'categorias', titulo: 'Categorias', descricao: 'Organize o cardápio e o que aparece no caixa', icone: 'categorias', palavras: 'categoria ordem ocultar pdv', acao: () => abrir(DialogCategorias) },
       { id: 'combos', titulo: 'Combos e baldes', descricao: 'Kits com preço fechado, como balde de 6', icone: 'combos', palavras: 'combo balde kit promoção', acao: () => abrir(DialogCombos) },
       { id: 'chopp', titulo: 'Chopp e barris', descricao: 'Copos, barris, troca e desperdício', icone: 'chopp', palavras: 'chopp barril dose copo torneira desperdicio', acao: () => router.push({ name: 'chopp' }) },
-      { id: 'drinks', titulo: 'Drinks', descricao: 'Fichas técnicas: o que vai em cada drink', icone: 'drinks', palavras: 'drink ficha técnica receita insumo', acao: () => abrir(DialogFichaTecnica, { categoria: 'Drinks' }) },
-      { id: 'porcoes', titulo: 'Porções', descricao: 'Fichas técnicas das porções da cozinha', icone: 'porcoes', palavras: 'porção ficha técnica cozinha receita', acao: () => abrir(DialogFichaTecnica, { categoria: 'Cozinha' }) },
+      { id: 'drinks', titulo: 'Drinks', descricao: 'O que vai em cada drink, adicionais e quantos dá para fazer', icone: 'drinks', palavras: 'drink ficha técnica receita insumo adicional', acao: () => router.push({ name: 'receitas', query: { aba: 'DRINK' } }) },
+      { id: 'porcoes', titulo: 'Porções', descricao: 'Fichas em kg, pré-preparo, validade e desperdício', icone: 'porcoes', palavras: 'porção ficha técnica cozinha receita pré-preparo validade', acao: () => router.push({ name: 'receitas', query: { aba: 'PORCAO' } }) },
     ],
   },
   {

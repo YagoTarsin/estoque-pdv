@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { camposDoErro, mensagemDeErro } from '@/api/http'
+import BotaoAjuda from '@/components/comum/BotaoAjuda.vue'
+import DestaqueTutorial from '@/components/comum/DestaqueTutorial.vue'
 import FolhaAcoes, { type AcaoFolha } from '@/components/comum/FolhaAcoes.vue'
 import FolhaEscolha from '@/components/comum/FolhaEscolha.vue'
 import FotoItem from '@/components/comum/FotoItem.vue'
@@ -11,14 +13,16 @@ import PedidoCelular from '@/components/pdv/PedidoCelular.vue'
 import VendaConcluida from '@/components/pdv/VendaConcluida.vue'
 import { useCelular } from '@/composables/useCelular'
 import { usePermissao } from '@/composables/usePermissao'
+import { useTutorial } from '@/composables/useTutorial'
 import { contasApi, type ContaDetalhe, type ContaResumo } from '@/services/contas/contas'
 import { estoqueApi, type TipoPerda } from '@/services/estoque/estoque'
-import { chaveItem, vendasApi, type Catalogo, type ItemCatalogo, type PagamentoEntrada, type VendaDetalhe } from '@/services/vendas/vendas'
+import { chaveBase, chaveItem, paraPedido, partesNome, quantidadesPorItem, ultimaLinha, vendasApi, type Catalogo, type ItemCatalogo, type PagamentoEntrada, type VendaDetalhe } from '@/services/vendas/vendas'
 import { useAvisoStore } from '@/stores/aviso'
 import { useCaixaStore } from '@/stores/caixa'
 import { useDialogoStore } from '@/stores/dialogo'
 import { hora, mascaraCpf, mascaraTelefone, moeda, telefoneTexto, tempoDesde } from '@/utils/formatacao'
 import { prenderVoltar } from '@/utils/voltar'
+import TutorialContas from './TutorialContas.vue'
 
 /**
  * Contas (comandas) — visual novo.
@@ -76,7 +80,7 @@ const lista = computed(() => {
   if (ordem.value === 'valor') return [...filtradas].sort((a, b) => b.total - a.total)
   return filtradas
 })
-const quantidades = computed(() => Object.fromEntries([...pendentes.value].map(([k, v]) => [k, v.quantidade])))
+const quantidades = computed(() => quantidadesPorItem(pendentes.value))
 const itensPendentes = computed(() => [...pendentes.value].map(([k, v]) => ({ chave: k, nome: v.item.nome, fotoKey: v.item.fotoKey, preco: v.item.precoVenda, quantidade: v.quantidade })))
 const qtdPendente = computed(() => itensPendentes.value.reduce((s, i) => s + i.quantidade, 0))
 const totalPendente = computed(() => Math.round(itensPendentes.value.reduce((s, i) => s + i.preco * i.quantidade, 0) * 100) / 100)
@@ -190,7 +194,7 @@ async function executar<T>(acao: () => Promise<T>, sucesso?: string): Promise<T 
 
 async function lancarPedido() {
   if (!conta.value || !pendentes.value.size) return
-  const itens = [...pendentes.value.values()].map((p) => ({ tipo: p.item.tipo, produtoId: p.item.tipo === 'PRODUTO' ? p.item.id : null, comboId: p.item.tipo === 'COMBO' ? p.item.id : null, quantidade: p.quantidade }))
+  const itens = [...pendentes.value.values()].map((p) => paraPedido(p.item, p.quantidade))
   const n = qtdPendente.value
   const r = await executar(() => contasApi.lancar(conta.value!.id, itens), `${n} ${n === 1 ? 'item lançado' : 'itens lançados'} na conta`)
   if (r) {
@@ -352,6 +356,17 @@ watch(catalogoAberto, (aberto) => {
   }
 })
 
+// tutorial ("?"): "Mostrar na tela" volta para a lista ou abre a primeira conta, conforme o que vai apontar
+const { aberto: tutorialAberto, passo: passoTutorial, destaque, abrir: abrirTutorial, mostrar: mostrarNaTela, voltar: voltarAoTutorial } = useTutorial(async (d) => {
+  if (d.aba === 'lista' && conta.value && !pendentes.value.size) await voltar()
+  else if (d.aba === 'conta' && !conta.value) {
+    const primeira = lista.value[0] ?? contas.value[0]
+    if (primeira) await abrirConta(primeira.id)
+  }
+  await nextTick()
+  await new Promise((r) => setTimeout(r, 250))
+})
+
 onMounted(() => {
   void carregarContas()
   timer = window.setInterval(() => (conta.value ? (agora.value = Date.now()) : carregarContas()), 20_000)
@@ -368,7 +383,7 @@ onBeforeUnmount(() => {
     <!-- topo: resumo numa linha · busca · nova conta; embaixo a ordem, centralizada -->
     <header class="topo topo-lista">
       <h1 :class="{ 'so-leitor': !celular }">Contas</h1>
-      <div v-if="!celular" class="resumo-linha" role="group" aria-label="Resumo das contas">
+      <div v-if="!celular" class="resumo-linha" data-tutorial="ct-resumo" role="group" aria-label="Resumo das contas">
         <span><b>{{ contas.length }}</b> {{ contas.length === 1 ? 'aberta' : 'abertas' }}</span>
         <i aria-hidden="true" />
         <span><b>{{ moeda(totalAberto) }}</b> em aberto</span>
@@ -377,26 +392,27 @@ onBeforeUnmount(() => {
           <span>mais antiga <b>{{ tempoDesde(maisAntiga.abertaEm, agora) }}</b></span>
         </template>
       </div>
-      <label v-if="!celular || buscaAberta" class="campo-busca busca">
+      <label v-if="!celular || buscaAberta" class="campo-busca busca" data-tutorial="ct-busca">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
         <input ref="campoBusca" v-model="busca" aria-label="Buscar conta" placeholder="Buscar por nome ou número" />
       </label>
       <template v-if="celular">
-        <button type="button" class="bt redondo" :class="{ ativo: buscaAberta }" :aria-label="buscaAberta ? 'Fechar busca' : 'Buscar conta'" :aria-pressed="buscaAberta" @click="alternarBusca">
+        <button type="button" class="bt redondo" data-tutorial="ct-busca" :class="{ ativo: buscaAberta }" :aria-label="buscaAberta ? 'Fechar busca' : 'Buscar conta'" :aria-pressed="buscaAberta" @click="alternarBusca">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
         </button>
         <button type="button" class="bt redondo" aria-label="Ordenar contas" aria-haspopup="dialog" @click="folhaOrdem = true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3" /></svg>
         </button>
       </template>
-      <button v-if="pode('CONTAS_CRIAR')" type="button" class="bt bt-primario nova" :aria-label="celular ? 'Nova conta' : undefined" @click="editarConta()">
+      <BotaoAjuda chave="contas" rotulo="Como usar as Contas" grande @abrir="abrirTutorial" />
+      <button v-if="pode('CONTAS_CRIAR')" type="button" class="bt bt-primario nova" data-tutorial="ct-nova" :aria-label="celular ? 'Nova conta' : undefined" @click="editarConta()">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         <span class="so-largo">Nova conta</span>
       </button>
     </header>
 
     <!-- celular: resumo em três números -->
-    <div v-if="celular" class="resumo-cel">
+    <div v-if="celular" class="resumo-cel" data-tutorial="ct-resumo">
       <div><small>Abertas</small><b>{{ contas.length }}</b></div>
       <div><small>Em aberto</small><b>{{ moeda(totalAberto) }}</b></div>
       <div><small>Mais antiga</small><b>{{ maisAntiga ? tempoDesde(maisAntiga.abertaEm, agora).replace(/^há /, '') : '—' }}</b></div>
@@ -416,7 +432,7 @@ onBeforeUnmount(() => {
       <button v-if="!busca && pode('CONTAS_CRIAR')" type="button" class="bt bt-primario" @click="editarConta()">Abrir conta</button>
     </div>
 
-    <div class="grade-contas">
+    <div class="grade-contas" data-tutorial="ct-lista">
       <article v-for="c in lista" :key="c.id" class="cartao-conta" :class="{ vazia: !c.itens }">
         <button type="button" class="abrir" :aria-label="`Abrir a conta de ${c.clienteNome}`" @click="abrirConta(c.id)" />
         <div class="cab-cartao">
@@ -464,7 +480,8 @@ onBeforeUnmount(() => {
         <h1>{{ conta.clienteNome }}</h1>
         <span>#{{ conta.numero }} · aberta {{ tempoDesde(conta.abertaEm, agora) }}</span>
       </div>
-      <button v-if="acoesDetalhe.length" type="button" class="bt redondo" aria-label="Opções da conta" aria-haspopup="menu" @click="opcoesDetalhe = true">
+      <BotaoAjuda chave="contas" rotulo="Como usar as Contas" grande @abrir="abrirTutorial" />
+      <button v-if="acoesDetalhe.length" type="button" class="bt redondo" data-tutorial="ct-perda" aria-label="Opções da conta" aria-haspopup="menu" @click="opcoesDetalhe = true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
       </button>
     </header>
@@ -481,7 +498,7 @@ onBeforeUnmount(() => {
       <strong>Ver pedido</strong>
     </button>
 
-    <div class="extrato">
+    <div class="extrato" data-tutorial="ct-na-conta">
       <p class="rotulo">Consumo</p>
       <div v-if="!conta.itens.length" class="vazio pequeno">
         <span>Nenhum item na conta ainda.</span>
@@ -489,7 +506,7 @@ onBeforeUnmount(() => {
       <div v-for="i in conta.itens" :key="i.id" class="item-conta">
         <span class="mini"><FotoItem :chave="i.fotoKey" :alt="i.nome" /></span>
         <span class="info">
-          <strong>{{ i.nome }}</strong>
+          <strong>{{ partesNome(i.nome).base }}</strong><small v-if="partesNome(i.nome).extras" class="extras">{{ partesNome(i.nome).extras }}</small>
           <small>{{ moeda(i.precoUnitario) }} · {{ hora(i.lancadoEm) }} · {{ i.lancadoPor }}</small>
           <b>{{ moeda(i.subtotal) }}</b>
         </span>
@@ -506,11 +523,11 @@ onBeforeUnmount(() => {
     </div>
 
     <footer class="barra-conta">
-      <button v-if="pode('CONTAS_CRIAR')" type="button" class="bt adicionar" @click="catalogoAberto = true">
+      <button v-if="pode('CONTAS_CRIAR')" type="button" class="bt adicionar" data-tutorial="ct-lancar" @click="catalogoAberto = true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         Adicionar itens
       </button>
-      <button v-if="pode('CONTAS_FECHAR')" type="button" class="bt bt-primario fechar-conta" :disabled="!conta.itens.length" @click="iniciarFechamento()">Fechar conta</button>
+      <button v-if="pode('CONTAS_FECHAR')" type="button" class="bt bt-primario fechar-conta" data-tutorial="ct-fechar" :disabled="!conta.itens.length" @click="iniciarFechamento()">Fechar conta</button>
     </footer>
 
     <!-- catálogo por cima da conta -->
@@ -530,7 +547,7 @@ onBeforeUnmount(() => {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
             <input v-model="buscaProduto" aria-label="Buscar produto" placeholder="Buscar produto" />
           </label>
-          <CatalogoProdutos :catalogo="catalogo" :busca="buscaProduto" :quantidades="quantidades" :pode-adicionar="pode('CONTAS_CRIAR')" @adicionar="adicionarPendente" @diminuir="(i) => alterarPendente(chaveItem(i), -1)" />
+          <CatalogoProdutos :catalogo="catalogo" :busca="buscaProduto" :quantidades="quantidades" :pode-adicionar="pode('CONTAS_CRIAR')" @adicionar="adicionarPendente" @diminuir="(i) => alterarPendente(ultimaLinha(pendentes, chaveBase(i)) ?? chaveItem(i), -1)" />
         </div>
         <Transition name="sobe">
           <button v-if="pendentes.size && !pedidoAberto" type="button" class="barra-carrinho" @click="pedidoAberto = true">
@@ -581,8 +598,9 @@ onBeforeUnmount(() => {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input v-model="buscaProduto" aria-label="Buscar produto" placeholder="Buscar produto" />
         </label>
+        <BotaoAjuda chave="contas" rotulo="Como usar as Contas" grande @abrir="abrirTutorial" />
       </header>
-      <CatalogoProdutos v-if="pode('CONTAS_CRIAR')" :catalogo="catalogo" :busca="buscaProduto" :quantidades="quantidades" :pode-adicionar="true" @adicionar="adicionarPendente" @diminuir="(i) => alterarPendente(chaveItem(i), -1)" />
+      <CatalogoProdutos v-if="pode('CONTAS_CRIAR')" :catalogo="catalogo" :busca="buscaProduto" :quantidades="quantidades" :pode-adicionar="true" @adicionar="adicionarPendente" @diminuir="(i) => alterarPendente(ultimaLinha(pendentes, chaveBase(i)) ?? chaveItem(i), -1)" />
       <p v-else class="status">Seu acesso não permite lançar itens nesta conta.</p>
     </section>
 
@@ -600,7 +618,7 @@ onBeforeUnmount(() => {
 
       <div class="rolagem">
         <!-- pedido novo, ainda não lançado -->
-        <section v-if="pendentes.size" class="bloco novo-pedido">
+        <section v-if="pendentes.size" class="bloco novo-pedido" data-tutorial="ct-lancar">
           <div class="cab-bloco">
             <h2>Novo pedido</h2>
             <span>{{ qtdPendente }} {{ qtdPendente === 1 ? 'item' : 'itens' }}</span>
@@ -608,7 +626,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-for="i in itensPendentes" :key="i.chave" class="item-conta">
             <span class="mini"><FotoItem :chave="i.fotoKey" /></span>
-            <span class="info"><strong>{{ i.nome }}</strong><small>{{ moeda(i.preco) }} cada</small></span>
+            <span class="info"><strong>{{ partesNome(i.nome).base }}</strong><small v-if="partesNome(i.nome).extras" class="extras">{{ partesNome(i.nome).extras }}</small><small>{{ moeda(i.preco) }} cada</small></span>
             <span class="passo">
               <button type="button" :aria-label="`Diminuir ${i.nome}`" @click="alterarPendente(i.chave, -1)">−</button>
               <b>{{ i.quantidade }}</b>
@@ -618,10 +636,10 @@ onBeforeUnmount(() => {
           </div>
           <button type="button" class="bt bt-primario lancar" :disabled="enviando" @click="lancarPedido">Lançar na conta · {{ moeda(totalPendente) }}</button>
         </section>
-        <div v-else-if="pode('CONTAS_CRIAR')" class="dica-catalogo">Toque nos produtos ao lado para montar um pedido e lançar na conta.</div>
+        <div v-else-if="pode('CONTAS_CRIAR')" class="dica-catalogo" data-tutorial="ct-lancar">Toque nos produtos ao lado para montar um pedido e lançar na conta.</div>
 
         <!-- o que já está na conta -->
-        <section class="bloco">
+        <section class="bloco" data-tutorial="ct-na-conta">
           <div class="cab-bloco">
             <h2>Na conta</h2>
             <span>{{ qtdNaConta }} {{ qtdNaConta === 1 ? 'item' : 'itens' }}</span>
@@ -630,7 +648,7 @@ onBeforeUnmount(() => {
           <div v-for="i in conta.itens" :key="i.id" class="item-conta">
             <span class="mini"><FotoItem :chave="i.fotoKey" /></span>
             <span class="info">
-              <strong>{{ i.nome }}</strong>
+              <strong>{{ partesNome(i.nome).base }}</strong><small v-if="partesNome(i.nome).extras" class="extras">{{ partesNome(i.nome).extras }}</small>
               <small>{{ moeda(i.precoUnitario) }} · {{ hora(i.lancadoEm) }} · {{ i.lancadoPor }}</small>
             </span>
             <span v-if="pode('CONTAS_EDITAR')" class="passo">
@@ -655,12 +673,14 @@ onBeforeUnmount(() => {
         <span>Total da conta</span>
         <strong>{{ moeda(conta.total) }}</strong>
       </div>
-      <button v-if="pode('CONTAS_FECHAR')" type="button" class="bt bt-primario cobrar" :disabled="!conta.itens.length" @click="iniciarFechamento()">Fechar conta</button>
-      <button v-if="pode('CONTAS_EXCLUIR')" type="button" class="link perigo centro" :disabled="!conta.itens.length" @click="iniciarPerda">Fechar como perda</button>
+      <button v-if="pode('CONTAS_FECHAR')" type="button" class="bt bt-primario cobrar" data-tutorial="ct-fechar" :disabled="!conta.itens.length" @click="iniciarFechamento()">Fechar conta</button>
+      <button v-if="pode('CONTAS_EXCLUIR')" type="button" class="link perigo centro" data-tutorial="ct-perda" :disabled="!conta.itens.length" @click="iniciarPerda">Fechar como perda</button>
     </aside>
   </section>
 
   <!-- ===================== JANELAS ===================== -->
+  <TutorialContas v-if="tutorialAberto" v-model:passo="passoTutorial" :tem-contas="!!conta || contas.length > 0" @fechar="tutorialAberto = false" @mostrar="mostrarNaTela" />
+  <DestaqueTutorial v-if="destaque" :alvo="destaque.alvo" :titulo="destaque.titulo" :texto="destaque.texto" @voltar="voltarAoTutorial" />
   <DialogPagamento
     v-if="pagamento && conta"
     :subtotal="conta.total"
@@ -1777,5 +1797,12 @@ h1 {
   .acao {
     min-width: 0;
   }
+}
+.extras {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cor-destaque);
+  white-space: normal;
 }
 </style>

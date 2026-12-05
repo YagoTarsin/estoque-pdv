@@ -14,6 +14,9 @@ import DialogCadastroChopp from './DialogCadastroChopp.vue'
 import DialogMedicao from './DialogMedicao.vue'
 import DialogTroca from './DialogTroca.vue'
 import HistoricoChopp from './HistoricoChopp.vue'
+import TutorialChopp from './TutorialChopp.vue'
+import type { Destaque } from '@/components/comum/JanelaTutorial.vue'
+import DestaqueTutorial from '@/components/comum/DestaqueTutorial.vue'
 import { litros, torneira } from './chopp'
 
 /**
@@ -42,6 +45,36 @@ const barris = ref<Chopp | null>(null)
 const medicao = ref<Chopp | null>(null)
 const cadastro = ref<Chopp | 'novo' | null>(null)
 const menu = ref<{ chopp: Chopp; x: number; y: number } | null>(null)
+
+// tutorial ("?"): o passo fica guardado enquanto o "Mostrar na tela" aponta um botão de verdade
+const VISTO = 'masmorra.tutorialChopp'
+const tutorial = ref(false)
+const passoTutorial = ref(0)
+const destaque = ref<Destaque | null>(null)
+const tutorialNovo = ref(false)
+try {
+  tutorialNovo.value = localStorage.getItem(VISTO) !== '1'
+} catch {
+  tutorialNovo.value = false
+}
+function abrirTutorial() {
+  tutorial.value = true
+  tutorialNovo.value = false
+  try {
+    localStorage.setItem(VISTO, '1')
+  } catch {
+    /* navegador sem armazenamento: só não lembra */
+  }
+}
+function mostrarNaTela(d: Destaque) {
+  aba.value = 'torneiras' // os botões apontados ficam nos cartões das torneiras
+  tutorial.value = false
+  destaque.value = d
+}
+function voltarAoTutorial() {
+  destaque.value = null
+  tutorial.value = true
+}
 
 /** Primeiro o que pede atenção (troca a registrar), depois os que estão vendendo, por último os sem barril. */
 const ordenados = computed(() => {
@@ -134,7 +167,10 @@ async function escolher(id: string) {
         </template>
       </div>
       <span class="espaco" />
-      <button v-if="podeOperar" type="button" class="bt bt-primario novo" :aria-label="celular ? 'Novo chopp' : undefined" @click="cadastro = 'novo'">
+      <button type="button" class="bt redondo ajuda" :class="{ 'nao-visto': tutorialNovo }" aria-label="Como usar o chopp (tutorial)" title="Como usar o chopp" @click="abrirTutorial">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6" /><path d="M12 17.2v.01" /></svg>
+      </button>
+      <button v-if="podeOperar" type="button" data-tutorial="novo" class="bt bt-primario novo" :aria-label="celular ? 'Novo chopp' : undefined" @click="cadastro = 'novo'">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         <span v-if="!celular">Novo chopp</span>
       </button>
@@ -148,7 +184,7 @@ async function escolher(id: string) {
 
     <div class="abas" role="tablist" aria-label="Mostrar">
       <button type="button" role="tab" class="aba" :class="{ ativa: aba === 'torneiras' }" :aria-selected="aba === 'torneiras'" @click="aba = 'torneiras'">Torneiras</button>
-      <button type="button" role="tab" class="aba" :class="{ ativa: aba === 'historico' }" :aria-selected="aba === 'historico'" @click="aba = 'historico'">Barris trocados</button>
+      <button type="button" role="tab" data-tutorial="historico" class="aba" :class="{ ativa: aba === 'historico' }" :aria-selected="aba === 'historico'" @click="aba = 'historico'">Barris trocados</button>
     </div>
 
     <p v-if="erroCarga" class="erro-carga">{{ erroCarga }} <button type="button" class="bt" @click="carregar">Tentar de novo</button></p>
@@ -183,6 +219,8 @@ async function escolher(id: string) {
       <button v-for="a in acoesDe(menu.chopp)" :key="a.id" type="button" role="menuitem" @click="escolher(a.id)">{{ a.rotulo }}</button>
     </div>
 
+    <TutorialChopp v-if="tutorial" v-model:passo="passoTutorial" @fechar="tutorial = false" @mostrar="mostrarNaTela" />
+    <DestaqueTutorial v-if="destaque" :alvo="destaque.alvo" :titulo="destaque.titulo" :texto="destaque.texto" @voltar="voltarAoTutorial" />
     <DialogTroca v-if="troca" :chopp="troca" @fechar="troca = null" @feito="atualizar" />
     <DialogBarris v-if="barris" :chopp="barris" @fechar="barris = null" @feito="atualizar" />
     <DialogMedicao v-if="medicao && torneira(medicao)" :chopp="medicao" :barril="torneira(medicao)!" @fechar="medicao = null" @feito="atualizar" />
@@ -398,5 +436,19 @@ h1 {
   .grade {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+.ajuda {
+  position: relative;
+}
+.ajuda.nao-visto::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--cor-chopp);
+  box-shadow: 0 0 0 2px var(--cor-painel);
 }
 </style>

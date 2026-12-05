@@ -1,0 +1,205 @@
+/* Conteúdo dos tutoriais (JanelaTutorial): títulos, textos, caixas de demonstração, chips. Importado scoped. */
+h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.explica,
+.dica {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--cor-texto-apagado);
+}
+.explica.ruim {
+  color: var(--cor-alerta);
+}
+.destaque-texto {
+  padding: 12px 14px;
+  border-left: 3px solid var(--cor-chopp);
+  border-radius: 0 10px 10px 0;
+  background: var(--cor-painel-2);
+  color: var(--cor-texto);
+}
+.dica {
+  padding-top: 4px;
+}
+.tres {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.tres div {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 14px;
+  background: var(--cor-painel-2);
+}
+.tres b {
+  font-size: 16px;
+  color: var(--cor-chopp);
+}
+.tres span {
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--cor-texto-apagado);
+}
+.demo {
+  padding: 16px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 16px;
+  background: var(--cor-painel-2);
+}
+.lado {
+  display: grid;
+  gap: 14px;
+}
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.botoes .bt {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.bt-texto {
+  border-color: transparent;
+  background: none;
+  color: var(--cor-texto-apagado);
+}
+.numeros-demo {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.numeros-demo div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.numeros-demo dt {
+  color: var(--cor-texto-apagado);
+}
+.numeros-demo dd {
+  margin: 0;
+  font-weight: 700;
+}
+.numeros-demo .forte dd {
+  color: var(--cor-chopp);
+  font-size: 16px;
+}
+.aviso-demo {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--cor-alerta) 14%, transparent);
+  color: var(--cor-alerta);
+  font-size: 13.5px;
+}
+.campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.campos div {
+  padding: 12px 14px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 12px;
+}
+.campos dt {
+  font-weight: 700;
+  font-size: 14px;
+}
+.campos dd {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--cor-texto-apagado);
+}
+.demo-linha {
+  display: grid;
+  gap: 8px;
+}
+.demo-linha p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--cor-chopp);
+}
+.pontos,
+.rotina {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--cor-chopp);
+}
+.chip {
+  justify-self: start;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--cor-painel);
+  color: var(--cor-texto-apagado);
+}
+.chip.ok {
+  color: var(--cor-sucesso);
+  background: color-mix(in srgb, var(--cor-sucesso) 14%, transparent);
+}
+.chip.alerta {
+  color: var(--cor-alerta);
+  background: color-mix(in srgb, var(--cor-alerta) 14%, transparent);
+}
+.chip.perigo {
+  color: var(--cor-perigo);
+  background: color-mix(in srgb, var(--cor-perigo) 14%, transparent);
+}
+@media (max-width: 760px) {
+  .tres,
+  .campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .botoes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .botoes .bt {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

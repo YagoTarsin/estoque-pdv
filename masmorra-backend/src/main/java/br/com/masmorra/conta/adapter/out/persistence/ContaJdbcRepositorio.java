@@ -39,11 +39,13 @@ class ContaJdbcRepositorio extends JdbcSuporte implements ContaRepositorio {
 
     private static final RowMapper<Item> MAP_ITEM = (rs, i) -> new Item(uuid(rs, "id"), rs.getString("tipo"), uuid(rs, "produto_id"),
             uuid(rs, "combo_id"), rs.getString("nome"), rs.getInt("quantidade"), rs.getBigDecimal("preco_unitario"),
-            rs.getBigDecimal("subtotal"), rs.getString("foto_key"), instante(rs, "lancado_em"), rs.getString("lancado_por"));
+            rs.getBigDecimal("subtotal"), rs.getString("foto_key"), instante(rs, "lancado_em"), rs.getString("lancado_por"),
+            rs.getString("adicionais"));
 
     private static final String ITEM = """
             select i.id, i.tipo, i.produto_id, i.combo_id, i.nome, i.quantidade, i.preco_unitario,
-                   i.quantidade * i.preco_unitario as subtotal, coalesce(p.foto_key, k.foto_key) as foto_key, i.lancado_em, i.lancado_por
+                   i.quantidade * i.preco_unitario as subtotal, coalesce(p.foto_key, k.foto_key) as foto_key, i.lancado_em, i.lancado_por,
+                   i.adicionais
               from conta.conta_item i
               left join catalogo.produto p on p.id = i.produto_id
               left join catalogo.combo k on k.id = i.combo_id
@@ -106,22 +108,25 @@ class ContaJdbcRepositorio extends JdbcSuporte implements ContaRepositorio {
     }
 
     @Override
-    public Optional<UUID> linhaIgual(UUID contaId, String tipo, UUID produtoId, UUID comboId, BigDecimal preco) {
+    public Optional<UUID> linhaIgual(UUID contaId, String tipo, UUID produtoId, UUID comboId, BigDecimal preco, String adicionais) {
         return um("""
                 select id from conta.conta_item
                  where conta_id = :c and tipo = :t and preco_unitario = :preco
                    and (produto_id = cast(:p as uuid) or combo_id = cast(:k as uuid))
+                   and coalesce(adicionais, '') = coalesce(cast(:a as varchar), '')
                  order by lancado_em limit 1
-                """, p("c", contaId).e("t", tipo).e("p", produtoId).e("k", comboId).e("preco", preco), (rs, i) -> uuid(rs, "id"));
+                """, p("c", contaId).e("t", tipo).e("p", produtoId).e("k", comboId).e("preco", preco).e("a", adicionais),
+                (rs, i) -> uuid(rs, "id"));
     }
 
     @Override
-    public void inserirItem(UUID contaId, UUID id, Precificado pr, int quantidade, String usuario) {
+    public void inserirItem(UUID contaId, UUID id, Precificado pr, int quantidade, String usuario, String adicionais) {
         executar("""
-                insert into conta.conta_item (id, conta_id, tipo, produto_id, combo_id, nome, quantidade, preco_unitario, lancado_por, created_by)
-                values (:id, :c, :t, :p, :k, :nome, :q, :preco, :usuario, :quem)
+                insert into conta.conta_item (id, conta_id, tipo, produto_id, combo_id, nome, quantidade, preco_unitario, lancado_por,
+                                              created_by, adicionais)
+                values (:id, :c, :t, :p, :k, :nome, :q, :preco, :usuario, :quem, :a)
                 """, p("id", id).e("c", contaId).e("t", pr.tipo()).e("p", pr.produtoId()).e("k", pr.comboId()).e("nome", pr.nome())
-                .e("q", quantidade).e("preco", pr.preco()).e("usuario", usuario).e("quem", usuarioId()));
+                .e("q", quantidade).e("preco", pr.preco()).e("usuario", usuario).e("quem", usuarioId()).e("a", adicionais));
     }
 
     @Override
@@ -162,7 +167,7 @@ class ContaJdbcRepositorio extends JdbcSuporte implements ContaRepositorio {
                                            receita_potencial, origem, origem_id, usuario_nome, created_by)
                 values (:id, :bar, :tipo, :produto, :desc, :qtd, 'UN', :custo, :receita, 'CONTA', :conta, :usuario, :quem)
                 """, p("id", Ids.novo()).e("bar", bar).e("tipo", tipoPerdaId).e("produto", produto)
-                .e("desc", "Conta fechada como perda: " + item.nome()).e("qtd", item.quantidade()).e("custo", custoTotal)
+                .e("desc", ("Conta fechada como perda: " + item.nome()).substring(0, Math.min(200, ("Conta fechada como perda: " + item.nome()).length()))).e("qtd", item.quantidade()).e("custo", custoTotal)
                 .e("receita", item.subtotal()).e("conta", contaId).e("usuario", usuario).e("quem", usuarioId()));
     }
 

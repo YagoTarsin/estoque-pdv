@@ -4,6 +4,7 @@ import ModalBase from '@/components/comum/ModalBase.vue'
 import { ehCelular } from '@/composables/useCelular'
 import type { Metodo, PagamentoEntrada, TipoCartao } from '@/services/vendas/vendas'
 import { lerNumero, moeda, paraCampo } from '@/utils/formatacao'
+import { calcularDesconto, centavos, sugestoesDeNotas } from './pagamento'
 
 /**
  * Tela de pagamento padrão do sistema (Caixa e fechamento de Contas): resumo do pedido à esquerda,
@@ -39,13 +40,10 @@ const tipoCartao = ref<TipoCartao>('DEBITO')
 const partes = ref<{ metodo: Metodo; tipoCartao: TipoCartao; valor: string }[]>([])
 const campoRecebido = ref<HTMLInputElement | null>(null)
 
-const centavos = (v: number) => Math.round(v * 100) / 100
 /** Desconto aplicado na hora, enquanto digita: % do subtotal ou valor em R$ (nunca mais que o subtotal). */
 const desconto = computed(() => {
   if (!props.podeDesconto) return 0
-  const n = Math.max(lerNumero(descontoDigitado.value) ?? 0, 0)
-  const valor = tipoDesconto.value === 'PERCENTUAL' ? (props.subtotal * Math.min(n, 100)) / 100 : n
-  return centavos(Math.min(valor, props.subtotal))
+  return calcularDesconto(props.subtotal, tipoDesconto.value, lerNumero(descontoDigitado.value))
 })
 const percentualDesconto = computed(() => (props.subtotal > 0 ? Math.round((desconto.value / props.subtotal) * 1000) / 10 : 0))
 const total = computed(() => centavos(Math.max(0, props.subtotal - desconto.value)))
@@ -58,11 +56,7 @@ const progresso = computed(() => (total.value > 0 ? Math.min(100, Math.round((so
 const quantidadeItens = computed(() => (props.itens ?? []).reduce((s, i) => s + i.quantidade, 0))
 
 /** Notas que o cliente costuma entregar: o próximo valor redondo acima do total. */
-const sugestoes = computed(() => {
-  const t = total.value
-  const vals = [5, 10, 20, 50, 100, 200].map((n) => Math.ceil(t / n) * n).filter((v) => v > t)
-  return [...new Set(vals)].slice(0, 3)
-})
+const sugestoes = computed(() => sugestoesDeNotas(total.value))
 
 const valido = computed(() => {
   if (total.value <= 0) return false

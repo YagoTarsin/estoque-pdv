@@ -2,19 +2,26 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { mensagemDeErro } from '@/api/http'
+import BotaoAjuda from '@/components/comum/BotaoAjuda.vue'
+import DestaqueTutorial from '@/components/comum/DestaqueTutorial.vue'
 import FolhaAcoes from '@/components/comum/FolhaAcoes.vue'
 import FolhaEscolha from '@/components/comum/FolhaEscolha.vue'
 import FotoItem from '@/components/comum/FotoItem.vue'
 import ModalBase from '@/components/comum/ModalBase.vue'
+import Paginacao from '@/components/comum/Paginacao.vue'
 import { useCelular } from '@/composables/useCelular'
+import { usePaginacao } from '@/composables/usePaginacao'
 import { usePermissao } from '@/composables/usePermissao'
+import { useTutorial } from '@/composables/useTutorial'
 import { estoqueApi, NOMES_CENTRO, NOMES_TIPO, saldoTexto, type Categoria, type ItemFicha, type Movimento, type Produto } from '@/services/estoque/estoque'
 import { useAvisoStore } from '@/stores/aviso'
 import { dataHora, moeda } from '@/utils/formatacao'
 import { prenderVoltar } from '@/utils/voltar'
+import { barraSaldo, margemPercentual } from './calculos'
 import ContagemEstoque from './ContagemEstoque.vue'
 import MovimentoEstoque from './MovimentoEstoque.vue'
 import ProdutoFormulario from './ProdutoFormulario.vue'
+import TutorialEstoque from './TutorialEstoque.vue'
 
 /**
  * Estoque — visual novo: resumos no topo, filtro por tipo, tabela limpa (uma ação por linha) e painel de detalhe.
@@ -28,14 +35,14 @@ const FILTROS: Record<Filtro, (p: Produto) => boolean> = {
   Todos: () => true,
   Produtos: (p) => p.tipo === 'PRODUTO',
   'Ficha técnica': (p) => p.tipo === 'COMPOSTO',
-  Insumos: (p) => p.tipo === 'INSUMO',
+  Insumos: (p) => p.tipo === 'INSUMO' || p.tipo === 'PREPARO',
   Chopp: (p) => p.tipo === 'CHOPP',
   Alertas: (p) => p.estoqueBaixo,
 }
-const TIPOS: Record<Produto['tipo'], string> = { PRODUTO: 'Produto', COMPOSTO: 'Ficha técnica', INSUMO: 'Insumo', CHOPP: 'Chopp' }
+const TIPOS: Record<Produto['tipo'], string> = { PRODUTO: 'Produto', COMPOSTO: 'Ficha técnica', INSUMO: 'Insumo', CHOPP: 'Chopp', PREPARO: 'Pré-preparo' }
 const MOVIMENTOS: Record<string, string> = {
   ENTRADA: 'Entrada', BARRIL: 'Barril', VENDA: 'Venda', CONTA: 'Saída por conta', DEVOLUCAO: 'Devolução', CANCELAMENTO: 'Venda cancelada',
-  PERDA: 'Perda', AJUSTE: 'Ajuste', CONTAGEM: 'Contagem',
+  PERDA: 'Perda', AJUSTE: 'Ajuste', CONTAGEM: 'Contagem', PRODUCAO: 'Produção',
 }
 
 const produtos = ref<Produto[]>([])
@@ -97,6 +104,7 @@ function escolherFiltro(id: string) {
   folhaFiltro.value = false
 }
 const acoesMais = computed(() => [
+  { id: 'receitas', rotulo: 'Drinks, porções e ingredientes', descricao: 'Fichas em kg/L, pré-preparo, validade e desperdício', icone: 'resumo' as const },
   { id: 'chopp', rotulo: 'Chopp e barris', descricao: 'Torneiras, troca de barril e desperdício', icone: 'historico' as const },
   ...(pode('ESTOQUE_EDITAR') ? [{ id: 'contagem', rotulo: 'Fazer contagem', descricao: 'Conferir o estoque item por item', icone: 'contagem' as const }] : []),
   { id: 'csv', rotulo: 'Exportar CSV', descricao: 'Planilha com os itens da lista', icone: 'baixar' as const },
@@ -105,6 +113,7 @@ function escolherMais(id: string) {
   folhaMais.value = false
   if (id === 'contagem') contagem.value = true
   else if (id === 'chopp') router.push(rotaChopp)
+  else if (id === 'receitas') router.push(rotaReceitas)
   else exportarCsv()
 }
 
@@ -112,6 +121,8 @@ const lista = computed(() => {
   const t = busca.value.trim().toLowerCase()
   return produtos.value.filter((p) => FILTROS[filtro.value](p) && (!t || p.nome.toLowerCase().includes(t) || (p.categoriaNome ?? '').toLowerCase().includes(t)))
 })
+// 20 por página; mudar filtro ou busca volta para a primeira
+const pag = usePaginacao(lista, [busca, filtro])
 const contagens = computed(() => Object.fromEntries((Object.keys(FILTROS) as Filtro[]).map((f) => [f, produtos.value.filter(FILTROS[f]).length])) as Record<Filtro, number>)
 const alertas = computed(() => produtos.value.filter((p) => p.estoqueBaixo))
 const valorEstoque = computed(() => produtos.value.filter((p) => p.tipo !== 'COMPOSTO').reduce((s, p) => s + Math.max(p.quantidade, 0) * p.custoUnitario, 0))
@@ -123,19 +134,19 @@ function custoTexto(p: Produto) {
   return moeda(p.custoUnitario)
 }
 function margem(p: Produto) {
-  return p.precoVenda > 0 && (p.tipo === 'PRODUTO' || p.tipo === 'COMPOSTO') ? `${Math.round(((p.precoVenda - p.custoUnitario) / p.precoVenda) * 100)}%` : '—'
+  const m = p.tipo === 'PRODUTO' || p.tipo === 'COMPOSTO' ? margemPercentual(p.precoVenda, p.custoUnitario) : null
+  return m === null ? '—' : `${m}%`
 }
 function barra(p: Produto) {
-  if (p.estoqueMinimo <= 0) return p.quantidade > 0 ? 100 : 0
-  return Math.max(0, Math.min(100, Math.round((p.quantidade / (p.estoqueMinimo * 4)) * 100)))
+  return barraSaldo(p.quantidade, p.estoqueMinimo)
 }
 function acao(p: Produto) {
-  return p.tipo === 'COMPOSTO' ? 'Ver ficha' : p.tipo === 'CHOPP' ? 'Barris' : 'Entrada'
+  return p.tipo === 'COMPOSTO' ? 'Ver ficha' : p.tipo === 'CHOPP' ? 'Barris' : p.tipo === 'PREPARO' ? 'Produzir' : 'Entrada'
 }
 
 async function carregar() {
   try {
-    produtos.value = await estoqueApi.produtos({ tipos: ['PRODUTO', 'COMPOSTO', 'INSUMO', 'CHOPP'] })
+    produtos.value = await estoqueApi.produtos({ tipos: ['PRODUTO', 'COMPOSTO', 'INSUMO', 'CHOPP', 'PREPARO'] })
     if (!selecionado.value) selecionadoId.value = (alertas.value[0] ?? produtos.value[0])?.id ?? null
   } catch (e) {
     aviso.erro(mensagemDeErro(e))
@@ -157,8 +168,10 @@ watch(selecionadoId, async (id) => {
 
 /** Ação principal de cada tipo: entrada (produto/insumo), ficha (composto) ou barris (chopp, em Ajustes). */
 const rotaChopp = { name: 'chopp' }
+const rotaReceitas = { name: 'receitas' }
+/** Drink, porção e pré-preparo abrem na tela de receitas (ficha em kg/L, fator, produção); o resto, entrada. */
 function executarAcao(p: Produto) {
-  if (p.tipo === 'COMPOSTO') formulario.value = { id: p.id }
+  if (p.tipo === 'COMPOSTO' || p.tipo === 'PREPARO') router.push({ name: 'receitas', query: { abrir: p.id } })
   else if (p.tipo !== 'CHOPP') movimento.value = { produto: p, modo: 'ENTRADA' }
 }
 
@@ -202,6 +215,22 @@ function exportarCsv() {
   URL.revokeObjectURL(a.href)
 }
 
+// tutorial ("?"): os destaques do detalhe escolhem um item com entrada (produto ou insumo); no celular abrem o detalhe
+const { aberto: tutorialAberto, passo: passoTutorial, destaque, abrir: abrirTutorial, mostrar: mostrarNaTela, voltar: voltarAoTutorial } = useTutorial(async (d) => {
+  if (d.aba === 'detalhe') {
+    const comEntrada = (p: Produto | null) => !!p && (p.tipo === 'PRODUTO' || p.tipo === 'INSUMO')
+    if (!comEntrada(selecionado.value)) {
+      const p = pag.itens.value.find(comEntrada) ?? produtos.value.find(comEntrada)
+      if (p) selecionadoId.value = p.id
+    }
+    if (celular.value && selecionado.value) abrirDetalhe(selecionado.value)
+  } else if (celular.value && detalheAberto.value) {
+    fecharDetalhe()
+  }
+  await nextTick()
+  await new Promise((r) => setTimeout(r, 300)) // as movimentações do item chegam
+})
+
 onMounted(async () => {
   categorias.value = await estoqueApi.categorias().catch(() => [])
   await carregar()
@@ -211,10 +240,10 @@ onMounted(async () => {
 <template>
   <div class="estoque-tela numeros">
     <section class="principal">
-      <!-- topo: resumo do estoque numa linha · busca · contagem e CSV · novo produto -->
+      <!-- topo: resumo do estoque numa linha · atalhos (receitas, chopp, contagem, CSV) · novo produto; a busca fica abaixo das abas -->
       <header class="topo">
         <h1 :class="{ 'so-leitor': !celular }">Estoque</h1>
-        <div v-if="!celular" class="resumo-linha" role="group" aria-label="Resumo do estoque">
+        <div v-if="!celular" class="resumo-linha" data-tutorial="es-resumo" role="group" aria-label="Resumo do estoque">
           <span><b>{{ moeda(valorEstoque) }}</b> em estoque</span>
           <i aria-hidden="true" />
           <span><b>{{ produtos.length }}</b> {{ produtos.length === 1 ? 'item' : 'itens' }}</span>
@@ -225,37 +254,38 @@ onMounted(async () => {
             </button>
           </template>
         </div>
-        <label v-if="!celular" class="campo-busca busca">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          <input ref="campoBusca" v-model="busca" aria-label="Buscar no estoque" placeholder="Buscar produto ou categoria" />
-        </label>
+        <span v-if="!celular" class="espaco" />
         <template v-if="celular">
           <button type="button" class="bt redondo" :class="{ ativo: buscaAberta }" :aria-label="buscaAberta ? 'Fechar busca' : 'Buscar no estoque'" :aria-pressed="buscaAberta" @click="alternarBusca">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           </button>
-          <button type="button" class="bt redondo" aria-label="Mais opções" aria-haspopup="menu" @click="folhaMais = true">
+          <button type="button" class="bt redondo" data-tutorial="es-mais" aria-label="Mais opções" aria-haspopup="menu" @click="folhaMais = true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
           </button>
         </template>
-        <template v-else>
+        <span v-else class="atalhos" data-tutorial="es-atalhos">
+          <RouterLink :to="rotaReceitas" class="bt redondo" aria-label="Drinks, porções e ingredientes" title="Drinks, porções e ingredientes">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16a8 8 0 0 1-16 0z" /><path d="M8 9c0-1.5 1-2 1-3.5M12 9c0-1.5 1-2 1-3.5M16 9c0-1.5 1-2 1-3.5" /></svg>
+          </RouterLink>
           <RouterLink :to="rotaChopp" class="bt redondo" aria-label="Chopp e barris" title="Chopp e barris">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h10v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z" /><path d="M16 10h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2" /><path d="M6 7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3" /><path d="M9.5 11v6M12.5 11v6" /></svg>
           </RouterLink>
-          <button v-if="pode('ESTOQUE_EDITAR')" type="button" class="bt redondo" aria-label="Fazer contagem" title="Fazer contagem" @click="contagem = true">
+          <button v-if="pode('ESTOQUE_EDITAR')" type="button" class="bt redondo" data-tutorial="es-contagem" aria-label="Fazer contagem" title="Fazer contagem" @click="contagem = true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 11l2 2 4-4M9 17h6" /></svg>
           </button>
           <button type="button" class="bt redondo" aria-label="Exportar CSV" title="Exportar CSV" @click="exportarCsv">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
           </button>
-        </template>
-        <button v-if="pode('ESTOQUE_CRIAR')" type="button" class="bt bt-primario novo" :aria-label="celular ? 'Novo produto' : undefined" @click="formulario = {}">
+        </span>
+        <BotaoAjuda chave="estoque" rotulo="Como usar o Estoque" grande @abrir="abrirTutorial" />
+        <button v-if="pode('ESTOQUE_CRIAR')" type="button" class="bt bt-primario novo" data-tutorial="es-novo" :aria-label="celular ? 'Novo produto' : undefined" @click="formulario = {}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           <span class="so-largo">Novo produto</span>
         </button>
       </header>
 
       <!-- celular: resumo em três números -->
-      <div v-if="celular" class="resumo-cel">
+      <div v-if="celular" class="resumo-cel" data-tutorial="es-resumo">
         <div><small>Em estoque</small><b>{{ moeda(valorEstoque) }}</b></div>
         <div><small>Itens</small><b>{{ produtos.length }}</b></div>
         <button type="button" :class="{ alerta: alertas.length }" @click="verAlertas"><small>Abaixo do mín.</small><b>{{ alertas.length }}</b></button>
@@ -266,23 +296,27 @@ onMounted(async () => {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input ref="campoBusca" v-model="busca" aria-label="Buscar no estoque" placeholder="Buscar no estoque" />
         </label>
-        <button v-if="celular" type="button" class="filtro-tipo" aria-haspopup="dialog" :aria-expanded="folhaFiltro" @click="folhaFiltro = true">
+        <button v-if="celular" type="button" class="filtro-tipo" data-tutorial="es-abas" aria-haspopup="dialog" :aria-expanded="folhaFiltro" @click="folhaFiltro = true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
           <span class="filtro-nome">{{ filtro === 'Alertas' ? 'Abaixo do mínimo' : filtro }}</span>
           <span class="filtro-qtd">{{ lista.length }} {{ lista.length === 1 ? 'item' : 'itens' }}</span>
           <svg class="filtro-seta" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
         </button>
-        <div v-else class="abas" role="tablist" aria-label="Tipo">
+        <div v-else class="abas" data-tutorial="es-abas" role="tablist" aria-label="Tipo">
           <button v-for="f in (Object.keys(FILTROS) as Filtro[])" :key="f" type="button" role="tab" class="aba" :class="{ ativa: filtro === f, 'aba-alerta': f === 'Alertas' && contagens[f] > 0 }" :aria-selected="filtro === f" @click="filtro = f">
             {{ f === 'Alertas' ? 'Abaixo do mínimo' : f }}
             <span class="aba-num">{{ contagens[f] }}</span>
           </button>
         </div>
+        <label v-if="!celular" class="campo-busca busca-larga">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <input ref="campoBusca" v-model="busca" aria-label="Buscar no estoque" placeholder="Buscar produto ou categoria" />
+        </label>
       </div>
 
-      <div v-if="celular" class="cartoes">
+      <div v-if="celular" class="cartoes" data-tutorial="es-lista">
         <p v-if="!lista.length" class="nada">Nenhum item.</p>
-        <button v-for="p in lista" :key="p.id" type="button" class="cartao-item" :class="{ baixo: p.estoqueBaixo }" @click="abrirDetalhe(p)">
+        <button v-for="p in pag.itens.value" :key="p.id" type="button" class="cartao-item" :class="{ baixo: p.estoqueBaixo }" @click="abrirDetalhe(p)">
           <span class="mini"><FotoItem :chave="p.fotoKey" :alt="p.nome" /></span>
           <span class="corpo-item">
             <span class="linha1">
@@ -302,14 +336,15 @@ onMounted(async () => {
           </span>
         </button>
       </div>
+      <Paginacao v-if="celular" v-model:pagina="pag.pagina.value" :paginas="pag.paginas.value" :de="pag.de.value" :ate="pag.ate.value" :total="pag.total.value" rotulo="Páginas do estoque" />
 
-      <div v-else class="tabela-caixa">
+      <div v-if="!celular" class="tabela-caixa" data-tutorial="es-lista">
         <div class="tabela">
           <div class="cab">
             <span>Produto</span><span>Tipo</span><span>Saldo</span><span>Custo</span><span>Venda</span><span>Margem</span><span></span>
           </div>
           <p v-if="!lista.length" class="nada">Nenhum item.</p>
-          <div v-for="p in lista" :key="p.id" class="linha" :class="{ selecionada: p.id === selecionadoId }" @click="selecionadoId = p.id">
+          <div v-for="p in pag.itens.value" :key="p.id" class="linha" :class="{ selecionada: p.id === selecionadoId }" @click="selecionadoId = p.id">
             <button type="button" class="produto" :aria-label="`Ver detalhes de ${p.nome}`" @click="selecionadoId = p.id">
               <span class="mini"><FotoItem :chave="p.fotoKey" /></span>
               <span class="nomes"><strong>{{ p.nome }}</strong><small>{{ p.categoriaNome ?? 'Sem categoria' }}</small></span>
@@ -332,6 +367,7 @@ onMounted(async () => {
           </div>
         </div>
       </div>
+      <Paginacao v-if="!celular" v-model:pagina="pag.pagina.value" :paginas="pag.paginas.value" :de="pag.de.value" :ate="pag.ate.value" :total="pag.total.value" rotulo="Páginas do estoque" />
     </section>
 
     <Teleport to="body" :disabled="!celular">
@@ -347,7 +383,7 @@ onMounted(async () => {
         <h2>{{ selecionado.nome }}</h2>
         <p class="apagado">{{ selecionado.categoriaNome ?? 'Sem categoria' }} · {{ TIPOS[selecionado.tipo] }} · {{ NOMES_CENTRO[selecionado.centroCusto] }}</p>
       </div>
-      <div class="numeros-detalhe">
+      <div class="numeros-detalhe" data-tutorial="es-numeros">
         <div><span>Em estoque</span><strong :class="{ baixo: selecionado.estoqueBaixo }">{{ selecionado.tipo === 'COMPOSTO' ? 'Pela ficha' : saldoTexto(selecionado.quantidade, selecionado.unidade) }}</strong></div>
         <div><span>Mínimo</span><strong>{{ selecionado.tipo === 'COMPOSTO' ? '—' : saldoTexto(selecionado.estoqueMinimo, selecionado.unidade) }}</strong></div>
         <div><span>{{ selecionado.tipo === 'COMPOSTO' ? 'Custo pela ficha' : 'Custo médio' }}</span><strong>{{ custoTexto(selecionado) }}</strong></div>
@@ -355,8 +391,8 @@ onMounted(async () => {
       </div>
       <div class="acoes-detalhe">
         <RouterLink v-if="selecionado.tipo === 'CHOPP'" :to="rotaChopp" class="bt bt-primario cresce">Barris e trocas</RouterLink>
-        <button v-else-if="pode('ESTOQUE_EDITAR')" type="button" class="bt bt-primario cresce" @click="executarAcao(selecionado)">{{ selecionado.tipo === 'COMPOSTO' ? 'Editar ficha técnica' : 'Registrar entrada' }}</button>
-        <button v-if="pode('ESTOQUE_EDITAR') && selecionado.tipo !== 'COMPOSTO' && selecionado.tipo !== 'CHOPP'" type="button" class="bt" @click="movimento = { produto: selecionado, modo: 'PERDA' }">Perda</button>
+        <button v-else-if="pode('ESTOQUE_EDITAR')" type="button" class="bt bt-primario cresce" data-tutorial="es-entrada" @click="executarAcao(selecionado)">{{ selecionado.tipo === 'COMPOSTO' ? 'Editar ficha técnica' : 'Registrar entrada' }}</button>
+        <button v-if="pode('ESTOQUE_EDITAR') && selecionado.tipo !== 'COMPOSTO' && selecionado.tipo !== 'CHOPP'" type="button" class="bt" data-tutorial="es-perda" @click="movimento = { produto: selecionado, modo: 'PERDA' }">Perda</button>
         <button v-if="pode('ESTOQUE_EDITAR') && selecionado.tipo !== 'CHOPP' && selecionado.tipo !== 'COMPOSTO'" type="button" class="bt" @click="formulario = { id: selecionado.id }">Editar</button>
       </div>
 
@@ -367,7 +403,7 @@ onMounted(async () => {
           <span class="apagado">{{ moeda(f.custo) }}</span>
         </div>
       </div>
-      <div v-else class="lista-detalhe">
+      <div v-else class="lista-detalhe" data-tutorial="es-historico">
         <span class="rotulo">Últimas movimentações</span>
         <p v-if="!movimentos.length" class="sem-mov">Nenhuma movimentação ainda</p>
         <div v-for="m in movimentos" :key="m.id" class="mov">
@@ -381,6 +417,8 @@ onMounted(async () => {
     </aside>
     </Teleport>
 
+    <TutorialEstoque v-if="tutorialAberto" v-model:passo="passoTutorial" @fechar="tutorialAberto = false" @mostrar="mostrarNaTela" />
+    <DestaqueTutorial v-if="destaque" :alvo="destaque.alvo" :titulo="destaque.titulo" :texto="destaque.texto" @voltar="voltarAoTutorial" />
     <FolhaEscolha v-if="folhaFiltro" titulo="Mostrar" subtitulo="Filtrar a lista do estoque" :opcoes="opcoesFiltro" :selecionada="filtro" @fechar="folhaFiltro = false" @escolher="escolherFiltro" />
     <FolhaAcoes v-if="folhaMais" titulo="Estoque" :acoes="acoesMais" @fechar="folhaMais = false" @escolher="escolherMais" />
 
@@ -427,6 +465,11 @@ h1 {
   margin: 0;
   color: var(--cor-texto-apagado);
   font-size: 13px;
+}
+.atalhos {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .ferramentas {
   display: flex;
@@ -714,10 +757,14 @@ a.bt {
 .topo {
   flex-wrap: nowrap;
 }
-.topo .busca {
-  flex: 1 1 auto;
-  min-width: 160px;
-  max-width: none;
+.topo .espaco {
+  flex: 1;
+}
+.busca-larga {
+  flex: 1 1 100%;
+}
+.busca-larga input {
+  height: 46px;
 }
 /* resumo do estoque numa linha, do tamanho dos outros controles */
 .resumo-linha {
@@ -822,13 +869,16 @@ a.bt {
   display: none;
 }
 /* telas médias: o resumo ganha a linha de cima e a busca com os botões vão para baixo */
-@media (min-width: 701px) and (max-width: 1100px) {
+@media (min-width: 701px) and (max-width: 900px) {
   .topo {
     flex-wrap: wrap;
   }
   .resumo-linha {
     flex: 1 1 100%;
     justify-content: center;
+  }
+  .topo .espaco {
+    display: none;
   }
 }
 .filtro-tipo,

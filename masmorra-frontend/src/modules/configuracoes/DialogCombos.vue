@@ -3,14 +3,20 @@ import { computed, onMounted, ref } from 'vue'
 import { camposDoErro, mensagemDeErro } from '@/api/http'
 import FotoItem from '@/components/comum/FotoItem.vue'
 import ImagemDrop from '@/components/comum/ImagemDrop.vue'
+import BotaoAjuda from '@/components/comum/BotaoAjuda.vue'
+import DestaqueTutorial from '@/components/comum/DestaqueTutorial.vue'
 import ModalBase from '@/components/comum/ModalBase.vue'
+import TutorialSimples from '@/components/comum/TutorialSimples.vue'
+import { useTutorial } from '@/composables/useTutorial'
 import { enviarImagem, estoqueApi, type Categoria, type Combo, type Produto } from '@/services/estoque/estoque'
 import { useAvisoStore } from '@/stores/aviso'
 import { useDialogoStore } from '@/stores/dialogo'
 import { lerNumero, moeda, paraCampo } from '@/utils/formatacao'
+import { TUTORIAL_COMBOS } from './tutoriais'
 
 /** Combos e baldes: um produto base × quantidade, com preço fechado. Vender o combo baixa o estoque do produto base. */
 const emit = defineEmits<{ fechar: [] }>()
+const { aberto: tutorialAberto, passo: passoTutorial, destaque, abrir: abrirTutorial, mostrar: mostrarNaTela, voltar: voltarAoTutorial } = useTutorial()
 const dialogo = useDialogoStore()
 const aviso = useAvisoStore()
 const combos = ref<Combo[]>([])
@@ -109,13 +115,14 @@ onMounted(async () => {
 
 <template>
   <ModalBase titulo="Combos e baldes" subtitulo="Kits com preço fechado; o estoque sai do produto base" largura="760px" @fechar="emit('fechar')">
+    <template #acoes><BotaoAjuda chave="combos" rotulo="Como usar os combos" @abrir="abrirTutorial" /></template>
     <div class="gerenciador numeros">
       <div class="barra">
         <label class="campo-busca busca">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input v-model="busca" aria-label="Buscar combo" placeholder="Buscar combo" />
         </label>
-        <button type="button" class="bt bt-primario novo" @click="abrirCadastro()">
+        <button type="button" data-tutorial="combo-novo" class="bt bt-primario novo" @click="abrirCadastro()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Novo combo
         </button>
@@ -202,6 +209,8 @@ onMounted(async () => {
       </template>
     </ModalBase>
   </ModalBase>
+  <TutorialSimples v-if="tutorialAberto" v-model:passo="passoTutorial" titulo="Combos e baldes" :passos="TUTORIAL_COMBOS" @fechar="tutorialAberto = false" @mostrar="mostrarNaTela" />
+  <DestaqueTutorial v-if="destaque" :alvo="destaque.alvo" :titulo="destaque.titulo" :texto="destaque.texto" @voltar="voltarAoTutorial" />
 </template>
 
 <style scoped src="./ajustes.css"></style>

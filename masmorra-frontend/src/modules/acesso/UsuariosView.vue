@@ -2,6 +2,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { mensagemDeErro } from '@/api/http'
+import BotaoAjuda from '@/components/comum/BotaoAjuda.vue'
+import DestaqueTutorial from '@/components/comum/DestaqueTutorial.vue'
+import TutorialSimples from '@/components/comum/TutorialSimples.vue'
+import { useTutorial } from '@/composables/useTutorial'
+import { TUTORIAL_USUARIOS } from '@/modules/configuracoes/tutoriais'
 import { useCelular } from '@/composables/useCelular'
 import { usePermissao } from '@/composables/usePermissao'
 import { acessoApi, type Perfil, type Permissao, type Usuario } from '@/services/acesso/acesso'
@@ -16,6 +21,7 @@ const { pode } = usePermissao()
 const aviso = useAvisoStore()
 const auth = useAuthStore()
 const router = useRouter()
+const { aberto: tutorialAberto, passo: passoTutorial, destaque, abrir: abrirTutorial, mostrar: mostrarNaTela, voltar: voltarAoTutorial } = useTutorial()
 const celular = useCelular()
 
 const aba = ref<'usuarios' | 'perfis'>('usuarios')
@@ -75,6 +81,7 @@ onMounted(carregar)
         <h1>Usuários e permissões</h1>
         <p>{{ ativos }} {{ ativos === 1 ? 'usuário ativo' : 'usuários ativos' }} · {{ perfis.length }} {{ perfis.length === 1 ? 'perfil' : 'perfis' }}</p>
       </div>
+      <BotaoAjuda chave="usuarios" rotulo="Como usar usuários e permissões" grande @abrir="abrirTutorial" />
     </header>
 
     <div class="ferramentas">
@@ -82,7 +89,7 @@ onMounted(carregar)
         <button type="button" role="tab" class="aba" :class="{ ativa: aba === 'usuarios' }" :aria-selected="aba === 'usuarios'" @click="aba = 'usuarios'">
           Usuários <span class="num">{{ usuarios.length }}</span>
         </button>
-        <button type="button" role="tab" class="aba" :class="{ ativa: aba === 'perfis' }" :aria-selected="aba === 'perfis'" @click="aba = 'perfis'">
+        <button type="button" role="tab" data-tutorial="usr-aba-perfis" class="aba" :class="{ ativa: aba === 'perfis' }" :aria-selected="aba === 'perfis'" @click="aba = 'perfis'">
           Perfis <span class="num">{{ perfis.length }}</span>
         </button>
       </div>
@@ -91,7 +98,7 @@ onMounted(carregar)
         <input v-model="busca" aria-label="Buscar usuário" placeholder="Buscar por nome, login ou perfil" />
       </label>
       <span v-else class="espaco" />
-      <button v-if="pode('USUARIOS_CRIAR')" type="button" class="bt bt-primario novo" :aria-label="aba === 'usuarios' ? 'Novo usuário' : 'Novo perfil'" @click="aba === 'usuarios' ? (usuarioEmEdicao = 'novo') : (perfilEmEdicao = 'novo')">
+      <button v-if="pode('USUARIOS_CRIAR')" type="button" data-tutorial="usr-novo" class="bt bt-primario novo" :aria-label="aba === 'usuarios' ? 'Novo usuário' : 'Novo perfil'" @click="aba === 'usuarios' ? (usuarioEmEdicao = 'novo') : (perfilEmEdicao = 'novo')">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         <span class="rotulo-novo">{{ aba === 'usuarios' ? 'Novo usuário' : 'Novo perfil' }}</span>
       </button>
@@ -139,6 +146,8 @@ onMounted(carregar)
 
     <UsuarioPainel v-if="usuarioEmEdicao" :usuario="usuarioEmEdicao === 'novo' ? null : usuarioEmEdicao" :perfis="perfis" @fechar="usuarioEmEdicao = null" @salvo="salvo" />
     <PerfilPainel v-if="perfilEmEdicao" :perfil="perfilEmEdicao === 'novo' ? null : perfilEmEdicao" :catalogo="catalogo" @fechar="perfilEmEdicao = null" @salvo="salvo" />
+    <TutorialSimples v-if="tutorialAberto" v-model:passo="passoTutorial" titulo="Usuários e permissões" :passos="TUTORIAL_USUARIOS" @fechar="tutorialAberto = false" @mostrar="mostrarNaTela" />
+    <DestaqueTutorial v-if="destaque" :alvo="destaque.alvo" :titulo="destaque.titulo" :texto="destaque.texto" @voltar="voltarAoTutorial" />
   </section>
 </template>
 
@@ -163,6 +172,7 @@ onMounted(carregar)
   border-radius: 14px;
 }
 .titulo {
+  flex: 1;
   display: grid;
   gap: 2px;
   min-width: 0;

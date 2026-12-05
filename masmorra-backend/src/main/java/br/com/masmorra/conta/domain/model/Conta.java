@@ -17,8 +17,9 @@ public final class Conta {
                          String abertaPor, BigDecimal total, long itens, long version) {
     }
 
+    /** {@code adicionais}: ids escolhidos separados por vírgula (o nome já traz o texto). */
     public record Item(UUID id, String tipo, UUID produtoId, UUID comboId, String nome, int quantidade, BigDecimal precoUnitario,
-                       BigDecimal subtotal, String fotoKey, Instant lancadoEm, String lancadoPor) {
+                       BigDecimal subtotal, String fotoKey, Instant lancadoEm, String lancadoPor, String adicionais) {
     }
 
     public record Detalhe(UUID id, long numero, String clienteNome, String telefone, String cpf, String situacao, Instant abertaEm,
@@ -28,7 +29,7 @@ public final class Conta {
     public record ContaForm(String clienteNome, String telefone, String cpf, Long version) {
     }
 
-    public record ItemLancamento(String tipo, UUID produtoId, UUID comboId, Integer quantidade) {
+    public record ItemLancamento(String tipo, UUID produtoId, UUID comboId, Integer quantidade, List<UUID> adicionais) {
     }
 
     public record LancamentoForm(List<ItemLancamento> itens) {

@@ -1,18 +1,24 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { mensagemDeErro } from '@/api/http'
+import BotaoAjuda from '@/components/comum/BotaoAjuda.vue'
+import DestaqueTutorial from '@/components/comum/DestaqueTutorial.vue'
 import ModalBase from '@/components/comum/ModalBase.vue'
+import TutorialSimples from '@/components/comum/TutorialSimples.vue'
+import { useTutorial } from '@/composables/useTutorial'
 import { terminaisApi, type Terminal } from '@/services/config/terminais'
 import { useAvisoStore } from '@/stores/aviso'
 import { useDialogoStore } from '@/stores/dialogo'
 import { useTerminalStore } from '@/stores/terminal'
 import { hora } from '@/utils/formatacao'
+import { TUTORIAL_IMPRESSORA } from './tutoriais'
 
 /**
  * Configurar impressora deste computador (como no app desktop): a principal (comprovante, ficha de consumo e comanda
  * geral) e a da cozinha. A lista vem do agente de impressão instalado neste PC.
  */
 const emit = defineEmits<{ fechar: [] }>()
+const { aberto: tutorialAberto, passo: passoTutorial, destaque, abrir: abrirTutorial, mostrar: mostrarNaTela, voltar: voltarAoTutorial } = useTutorial()
 const terminal = useTerminalStore()
 const aviso = useAvisoStore()
 const dialogo = useDialogoStore()
@@ -108,9 +114,10 @@ onMounted(carregar)
 
 <template>
   <ModalBase titulo="Impressoras" :subtitulo="`Deste computador · terminal ${terminal.codigo}`" largura="600px" @fechar="emit('fechar')">
+    <template #acoes><BotaoAjuda chave="impressoras" rotulo="Como usar as impressoras" @abrir="abrirTutorial" /></template>
     <div class="gerenciador">
       <!-- agente de impressão -->
-      <section class="agente" :class="agente.ok ? 'ligado' : 'desligado'">
+      <section class="agente" data-tutorial="imp-agente" :class="agente.ok ? 'ligado' : 'desligado'">
         <span class="status" aria-hidden="true"><i /></span>
         <span class="agente-texto">
           <strong>{{ agente.ok ? 'Agente conectado' : atual?.temToken ? 'Agente desligado' : 'Agente não instalado' }}</strong>
@@ -118,12 +125,12 @@ onMounted(carregar)
         </span>
         <span class="agente-acoes">
           <button type="button" class="bt pequeno" @click="gerarToken">{{ atual?.temToken ? 'Novo token' : 'Instalar agente' }}</button>
-          <button type="button" class="bt pequeno" :disabled="!atual" @click="testar">Imprimir teste</button>
+          <button type="button" data-tutorial="imp-teste" class="bt pequeno" :disabled="!atual" @click="testar">Imprimir teste</button>
         </span>
       </section>
 
       <!-- principal -->
-      <section class="impressora">
+      <section class="impressora" data-tutorial="imp-principal">
         <label class="chave-aj">
           <span><strong>Impressora principal</strong><small>Comprovante, ficha de consumo e comanda geral</small></span>
           <input v-model="principal.habilitada" type="checkbox" />
@@ -172,6 +179,8 @@ onMounted(carregar)
       </template>
     </ModalBase>
   </ModalBase>
+  <TutorialSimples v-if="tutorialAberto" v-model:passo="passoTutorial" titulo="Impressoras" :passos="TUTORIAL_IMPRESSORA" @fechar="tutorialAberto = false" @mostrar="mostrarNaTela" />
+  <DestaqueTutorial v-if="destaque" :alvo="destaque.alvo" :titulo="destaque.titulo" :texto="destaque.texto" @voltar="voltarAoTutorial" />
 </template>
 
 <style scoped src="./ajustes.css"></style>

@@ -2,10 +2,11 @@
 
 Dono do schema do PostgreSQL do **Masmorra PDV**. Nenhuma aplicação migra o banco ao subir: só este repositório (Flyway CLI).
 
-- `migrations/` V1..V7 (depois que uma versão estiver em uso, **nunca edite** uma migração já aplicada: crie a próxima)
+- `migrations/` V1..V8 (depois que uma versão estiver em uso, **nunca edite** uma migração já aplicada: crie a próxima)
 - `dev/R__dev_seed.sql` dados de exemplo, **só para desenvolvimento** (nunca em produção)
 - `dev/R__dev_seed_exemplos.sql` mais categorias e produtos de exemplo; só acrescenta (não apaga nada e pula o que já existe pelo nome)
 - `dev/R__dev_seed_exemplos_chopp.sql` chopp com histórico de barris trocados (rendimentos variados, um com problema), medição e um barril de IPA que já passou do volume (troca esquecida); não duplica
+- `dev/R__dev_seed_exemplos_receitas.sql` ingredientes com embalagem e fator de correção, 2 pré-preparos (molho e xarope), porções em kg, adicionais (Bacon extra, Cheddar, Dose dupla, Sem gelo), uma produção, lotes (um vencido, um vencendo) e kardex com desvio na contagem; não duplica
 - `dev/R__dev_seed_exemplos_contas.sql` contas em aberto de exemplo (com baixa de estoque e kardex, como o app faz); não duplica se rodar de novo
 - `dev/R__dev_seed_exemplos_financas.sql` ~75 dias de histórico (caixas, vendas, perdas, contas a pagar e metas) para a tela de Finanças; não duplica
 
@@ -18,6 +19,7 @@ Dono do schema do PostgreSQL do **Masmorra PDV**. Nenhuma aplicação migra o ba
 | V5 | logotipo e impressoras |
 | V6 | contas a pagar (vencimento, pago/pendente, recorrência mensal) e meta mensal de faturamento |
 | V7 | chopp com controle real: troca do barril registrada, desperdício (normal x acima do normal), reserva, medição, casco |
+| V8 | drinks e porções com controle real: embalagem de compra, fator de correção (bruto x líquido), pré-preparo (PREPARO) com produção e rendimento, lotes com validade, adicionais que baixam estoque, perda "Produto vencido" |
 
 ## Rodar local
 

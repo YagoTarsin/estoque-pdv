@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import BotaoAjuda from '@/components/comum/BotaoAjuda.vue'
+import DestaqueTutorial from '@/components/comum/DestaqueTutorial.vue'
 import FolhaEscolha from '@/components/comum/FolhaEscolha.vue'
+import { useTutorial } from '@/composables/useTutorial'
 import { useCelular } from '@/composables/useCelular'
 import { financeiroApi, type ContasPagar } from '@/services/financeiro/financeiro'
 import { ATALHOS, intervalo as calcular, textoData, type Atalho } from './periodo'
@@ -9,6 +12,7 @@ import SecaoContasPagar from './secoes/SecaoContasPagar.vue'
 import SecaoPerdas from './secoes/SecaoPerdas.vue'
 import SecaoVendas from './secoes/SecaoVendas.vue'
 import SecaoVisaoGeral from './secoes/SecaoVisaoGeral.vue'
+import TutorialFinanceiro from './TutorialFinanceiro.vue'
 
 /**
  * Finanças: um período no topo (comparado sempre com o anterior) e cinco seções —
@@ -53,6 +57,13 @@ onMounted(() => document.addEventListener('mousedown', foraDasDatas))
 onBeforeUnmount(() => document.removeEventListener('mousedown', foraDasDatas))
 const contas = ref<ContasPagar | null>(null)
 
+// tutorial ("?"): o "Mostrar na tela" troca para a seção do cartão apontado antes de destacar
+const { aberto: tutorialAberto, passo: passoTutorial, destaque, abrir: abrirTutorial, mostrar: mostrarNaTela, voltar: voltarAoTutorial } = useTutorial(async (d) => {
+  if (d.aba && SECOES.some((x) => x.id === d.aba)) secao.value = d.aba as Secao
+  // os cartões carregam os dados ao trocar de seção: espera o primeiro desenho
+  await new Promise((r) => setTimeout(r, 350))
+})
+
 const intervalo = computed(() => calcular(atalho.value, de.value, ate.value))
 const rotuloPeriodo = computed(() => {
   if (atalho.value !== 'personalizado') return ATALHOS.find((a) => a.id === atalho.value)!.nome
@@ -91,7 +102,7 @@ function escolherPeriodo(id: string) {
           <span v-if="s.id === 'contas' && contas?.qtdVencidas" class="alerta-num" :aria-label="`${contas.qtdVencidas} vencidas`">{{ contas.qtdVencidas }}</span>
         </button>
       </nav>
-      <div v-if="!celular" ref="ladoPeriodo" class="lado-periodo">
+      <div v-if="!celular" ref="ladoPeriodo" data-tutorial="fin-periodo" class="lado-periodo">
         <div class="grupo periodos" role="tablist" aria-label="Período" :title="`Comparando com ${intervalo.comparacao}`">
           <button v-for="a in ATALHOS" :key="a.id" type="button" role="tab" class="aba" :class="{ ativa: atalho === a.id }" :aria-selected="atalho === a.id" :aria-expanded="a.id === 'personalizado' ? datasAbertas : undefined" @click="escolherAtalho(a.id)">
             <svg v-if="a.id === 'personalizado'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>
@@ -111,7 +122,7 @@ function escolherPeriodo(id: string) {
           <button type="button" class="bt bt-primario pronto" @click="datasAbertas = false">Pronto</button>
         </div>
       </div>
-      <button v-if="celular" type="button" class="periodo-botao" aria-haspopup="dialog" :aria-expanded="folhaPeriodo" @click="folhaPeriodo = true">
+      <button v-if="celular" type="button" data-tutorial="fin-periodo" class="periodo-botao" aria-haspopup="dialog" :aria-expanded="folhaPeriodo" @click="folhaPeriodo = true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>
         <span>{{ rotuloPeriodo }}</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
@@ -121,6 +132,7 @@ function escolherPeriodo(id: string) {
         <span>até</span>
         <input v-model="ate" type="date" class="entrada" aria-label="Data final" :min="de" :max="textoData(hoje)" />
       </div>
+      <BotaoAjuda chave="financeiro" rotulo="Como usar o Financeiro" grande class="ajuda-fin" @abrir="abrirTutorial" />
     </header>
 
     <!-- celular: as cinco seções cabem numa barra só, do mesmo tamanho -->
@@ -139,6 +151,8 @@ function escolherPeriodo(id: string) {
     <SecaoCaixa v-else :intervalo="intervalo" />
 
     <FolhaEscolha v-if="folhaPeriodo" titulo="Período" :subtitulo="`Comparando com ${intervalo.comparacao}`" :opcoes="opcoesPeriodo" :selecionada="atalho" @fechar="folhaPeriodo = false" @escolher="escolherPeriodo" />
+    <TutorialFinanceiro v-if="tutorialAberto" v-model:passo="passoTutorial" @fechar="tutorialAberto = false" @mostrar="mostrarNaTela" />
+    <DestaqueTutorial v-if="destaque" :alvo="destaque.alvo" :titulo="destaque.titulo" :texto="destaque.texto" @voltar="voltarAoTutorial" />
   </section>
 </template>
 

@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { mensagemDeErro } from '@/api/http'
 import AcoesCaixa from '@/components/caixa/AcoesCaixa.vue'
+import BotaoAjuda from '@/components/comum/BotaoAjuda.vue'
+import DestaqueTutorial from '@/components/comum/DestaqueTutorial.vue'
 import FotoItem from '@/components/comum/FotoItem.vue'
 import ModalBase from '@/components/comum/ModalBase.vue'
 import CatalogoProdutos from '@/components/pdv/CatalogoProdutos.vue'
@@ -10,10 +12,12 @@ import PedidoCelular from '@/components/pdv/PedidoCelular.vue'
 import VendaConcluida from '@/components/pdv/VendaConcluida.vue'
 import { useCelular } from '@/composables/useCelular'
 import { usePermissao } from '@/composables/usePermissao'
-import { chaveItem, vendasApi, type Catalogo, type ItemCatalogo, type Metodo, type PagamentoEntrada, type VendaDetalhe } from '@/services/vendas/vendas'
+import { useTutorial } from '@/composables/useTutorial'
+import { partesNome, chaveBase, chaveItem, paraPedido, quantidadesPorItem, ultimaLinha, vendasApi, type Catalogo, type ItemCatalogo, type Metodo, type PagamentoEntrada, type VendaDetalhe } from '@/services/vendas/vendas'
 import { useAvisoStore } from '@/stores/aviso'
 import { useCaixaStore } from '@/stores/caixa'
 import { moeda } from '@/utils/formatacao'
+import TutorialCaixa from './TutorialCaixa.vue'
 import UltimasVendas from './UltimasVendas.vue'
 
 /**
@@ -42,6 +46,8 @@ const pedidoAberto = ref(false)
 const vendaConcluida = ref<VendaDetalhe | null>(null)
 
 const chave = chaveItem
+// tutorial ("?"): o passo fica guardado enquanto o "Mostrar na tela" aponta um elemento de verdade
+const { aberto: tutorialAberto, passo: passoTutorial, destaque, abrir: abrirTutorial, mostrar: mostrarNaTela, voltar: voltarAoTutorial } = useTutorial()
 const itensPedido = computed(() => [...pedido.value.entries()].map(([k, v]) => ({ chave: k, ...v })))
 const quantidadeItens = computed(() => itensPedido.value.reduce((s, i) => s + i.quantidade, 0))
 const total = computed(() => Math.round(itensPedido.value.reduce((s, i) => s + i.item.precoVenda * i.quantidade, 0) * 100) / 100)
@@ -58,7 +64,7 @@ async function carregar() {
   }
 }
 
-const quantidades = computed(() => Object.fromEntries([...pedido.value].map(([k, v]) => [k, v.quantidade])))
+const quantidades = computed(() => quantidadesPorItem(pedido.value))
 
 function adicionar(i: ItemCatalogo) {
   if (!i.disponivel || !pode('VENDAS_CRIAR')) return
@@ -113,7 +119,7 @@ async function confirmar(dados: { desconto: number; pagamentos: PagamentoEntrada
   enviando.value = true
   try {
     const venda = await vendasApi.registrar(
-      itensPedido.value.map((i) => ({ tipo: i.item.tipo, produtoId: i.item.tipo === 'PRODUTO' ? i.item.id : null, comboId: i.item.tipo === 'COMBO' ? i.item.id : null, quantidade: i.quantidade })),
+      itensPedido.value.map((i) => paraPedido(i.item, i.quantidade)),
       dados.desconto,
       dados.pagamentos,
     )
@@ -134,7 +140,7 @@ async function confirmar(dados: { desconto: number; pagamentos: PagamentoEntrada
 }
 
 function tecla(e: KeyboardEvent) {
-  if (pagamento.value || mostrarUltimas.value || avisoSemCaixa.value || pedidoAberto.value || vendaConcluida.value || document.querySelector('[role=dialog]')) return
+  if (tutorialAberto.value || destaque.value || pagamento.value || mostrarUltimas.value || avisoSemCaixa.value || pedidoAberto.value || vendaConcluida.value || document.querySelector('[role=dialog]')) return
   const atalhos: Record<string, Metodo> = { F5: 'DINHEIRO', F6: 'CARTAO', F7: 'PIX' }
   if (e.key === 'F2') {
     e.preventDefault()
@@ -160,10 +166,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tecla))
       <header class="topo">
         <!-- o título fica só para leitores de tela: a linha de status do caixa é o próprio botão do caixa -->
         <h1 class="so-leitor">Caixa</h1>
-        <div class="titulo">
+        <div class="titulo" data-tutorial="cx-status">
           <AcoesCaixa variante="status" />
         </div>
-        <label class="campo-busca busca" :class="{ aberta: buscaAberta }">
+        <label class="campo-busca busca" :class="{ aberta: buscaAberta }" :data-tutorial="celular ? undefined : 'cx-busca'">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input ref="campoBusca" v-model="busca" aria-label="Buscar produto" placeholder="Buscar produto" />
           <span class="tecla">F2</span>
@@ -171,17 +177,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tecla))
         <button type="button" class="bt redondo so-celular" :class="{ ativo: buscaAberta }" :aria-label="buscaAberta ? 'Fechar busca' : 'Buscar produto'" :aria-pressed="buscaAberta" @click="alternarBusca">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
         </button>
-        <button type="button" class="bt redondo ultimas" aria-label="Últimas vendas" title="Últimas vendas" @click="mostrarUltimas = true">
+        <button type="button" class="bt redondo ultimas" data-tutorial="cx-ultimas" aria-label="Últimas vendas" title="Últimas vendas" @click="mostrarUltimas = true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
         </button>
+        <BotaoAjuda chave="caixa" rotulo="Como usar o Caixa" grande @abrir="abrirTutorial" />
       </header>
 
       <p v-if="erroCarga" class="erro">{{ erroCarga }} <button type="button" class="bt bt-pequeno" @click="carregar">Tentar de novo</button></p>
 
-      <CatalogoProdutos :catalogo="catalogo" :busca="busca" :quantidades="quantidades" :pode-adicionar="pode('VENDAS_CRIAR')" @adicionar="adicionar" @diminuir="(i) => alterar(chave(i), -1)" />
+      <CatalogoProdutos data-tutorial="cx-catalogo" :catalogo="catalogo" :busca="busca" :quantidades="quantidades" :pode-adicionar="pode('VENDAS_CRIAR')" @adicionar="adicionar" @diminuir="(i) => alterar(ultimaLinha(pedido, chaveBase(i)) ?? chave(i), -1)" />
     </section>
 
-    <aside class="pedido" aria-label="Pedido atual">
+    <aside class="pedido" aria-label="Pedido atual" :data-tutorial="celular ? undefined : 'cx-pedido'">
       <div class="cabeca">
         <h2>Pedido atual</h2>
         <span class="apagado">{{ quantidadeItens ? `${quantidadeItens} ${quantidadeItens === 1 ? 'item' : 'itens'}` : 'vazio' }}</span>
@@ -196,7 +203,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tecla))
         <div v-for="i in itensPedido" :key="i.chave" class="item">
           <span class="mini"><FotoItem :chave="i.item.fotoKey" /></span>
           <span class="info">
-            <strong>{{ i.item.nome }}</strong>
+            <strong>{{ partesNome(i.item.nome).base }}</strong><small v-if="partesNome(i.item.nome).extras" class="extras">{{ partesNome(i.item.nome).extras }}</small>
             <span class="apagado">{{ moeda(i.item.precoVenda) }} cada</span>
           </span>
           <span class="passo">
@@ -218,12 +225,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tecla))
         <div class="linha total"><span>Total</span><strong>{{ moeda(total) }}</strong></div>
       </div>
 
-      <button type="button" class="bt bt-primario cobrar" :disabled="vazio || !pode('VENDAS_CRIAR')" @click="cobrar()">Pagamento</button>
+      <button type="button" class="bt bt-primario cobrar" data-tutorial="cx-cobrar" :disabled="vazio || !pode('VENDAS_CRIAR')" @click="cobrar()">Pagamento</button>
       <p class="atalhos">F5 dinheiro · F6 cartão · F7 Pix</p>
     </aside>
 
     <Transition name="sobe">
-      <button v-if="celular && !vazio && !pedidoAberto" type="button" class="barra-carrinho" @click="pedidoAberto = true">
+      <button v-if="celular && !vazio && !pedidoAberto" type="button" class="barra-carrinho" data-tutorial="cx-carrinho" @click="pedidoAberto = true">
         <span class="icone-carrinho">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6" /><circle cx="10" cy="20" r="1.4" /><circle cx="17" cy="20" r="1.4" /></svg>
           <b>{{ quantidadeItens }}</b>
@@ -269,6 +276,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tecla))
       </template>
     </ModalBase>
 
+    <TutorialCaixa v-if="tutorialAberto" v-model:passo="passoTutorial" :tem-pedido="!vazio" @fechar="tutorialAberto = false" @mostrar="mostrarNaTela" />
+    <DestaqueTutorial v-if="destaque" :alvo="destaque.alvo" :titulo="destaque.titulo" :texto="destaque.texto" @voltar="voltarAoTutorial" />
     <UltimasVendas v-if="mostrarUltimas" @fechar="mostrarUltimas = false" @cancelada="carregar" />
   </div>
 </template>
@@ -622,4 +631,11 @@ acima da barra de navegação */
   }
 }
 
+.extras {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cor-destaque);
+  white-space: normal;
+}
 </style>

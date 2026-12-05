@@ -176,11 +176,13 @@ class EstoqueJdbcRepositorio extends JdbcSuporte implements EstoqueRepositorio {
     @Override
     public List<ItemFicha> ficha(UUID produtoId) {
         return lista("""
-                select f.insumo_id, i.nome, i.unidade, i.tipo, f.quantidade, f.quantidade * i.preco_custo as custo
+                select f.insumo_id, i.nome, i.unidade, i.tipo, f.quantidade, f.quantidade * f.fator_correcao * i.preco_custo as custo,
+                       f.fator_correcao
                   from catalogo.ficha_item f join catalogo.produto i on i.id = f.insumo_id
                  where f.produto_id = :p order by f.ordem, f.created_at
                 """, p("p", produtoId), (rs, i) -> new ItemFicha(uuid(rs, "insumo_id"), rs.getString("nome"),
-                rs.getString("unidade"), rs.getString("tipo"), rs.getBigDecimal("quantidade"), rs.getBigDecimal("custo")));
+                rs.getString("unidade"), rs.getString("tipo"), rs.getBigDecimal("quantidade"), rs.getBigDecimal("custo"),
+                rs.getBigDecimal("fator_correcao")));
     }
 
     @Override
@@ -224,10 +226,10 @@ class EstoqueJdbcRepositorio extends JdbcSuporte implements EstoqueRepositorio {
         int ordem = 0;
         for (ItemFichaForm i : itens) {
             executar("""
-                    insert into catalogo.ficha_item (id, produto_id, insumo_id, quantidade, ordem, created_by)
-                    values (:id, :p, :i, :q, :o, :quem)
+                    insert into catalogo.ficha_item (id, produto_id, insumo_id, quantidade, ordem, created_by, fator_correcao)
+                    values (:id, :p, :i, :q, :o, :quem, :f)
                     """, p("id", Ids.novo()).e("p", produtoId).e("i", i.insumoId()).e("q", i.quantidade()).e("o", ordem++)
-                    .e("quem", usuarioId()));
+                    .e("quem", usuarioId()).e("f", i.fator() == null ? BigDecimal.ONE : i.fator()));
         }
     }
 

@@ -2,12 +2,18 @@
 import { computed, onMounted, ref } from 'vue'
 import { mensagemDeErro } from '@/api/http'
 import FotoItem from '@/components/comum/FotoItem.vue'
+import BotaoAjuda from '@/components/comum/BotaoAjuda.vue'
+import DestaqueTutorial from '@/components/comum/DestaqueTutorial.vue'
 import ModalBase from '@/components/comum/ModalBase.vue'
+import TutorialSimples from '@/components/comum/TutorialSimples.vue'
+import { useTutorial } from '@/composables/useTutorial'
 import { estoqueApi, type Produto } from '@/services/estoque/estoque'
 import { useAvisoStore } from '@/stores/aviso'
+import { TUTORIAL_COZINHA } from './tutoriais'
 
 /** Marca quais produtos são de cozinha (centro de custo COZINHA): saem numa segunda comanda, além da geral. */
 const emit = defineEmits<{ fechar: [] }>()
+const { aberto: tutorialAberto, passo: passoTutorial, destaque, abrir: abrirTutorial, mostrar: mostrarNaTela, voltar: voltarAoTutorial } = useTutorial()
 const aviso = useAvisoStore()
 const produtos = ref<Produto[]>([])
 const carregou = ref(false)
@@ -49,6 +55,7 @@ onMounted(async () => {
 
 <template>
   <ModalBase titulo="Itens da cozinha" :subtitulo="`${naCozinha} ${naCozinha === 1 ? 'item sai' : 'itens saem'} na comanda da cozinha`" largura="680px" altura="720px" @fechar="emit('fechar')">
+    <template #acoes><BotaoAjuda chave="cozinha" rotulo="Como usar os itens da cozinha" @abrir="abrirTutorial" /></template>
     <div class="gerenciador">
       <p class="explica">Ligue os produtos que precisam de preparo: no pedido, eles saem numa comanda separada para a cozinha, além da comanda geral.</p>
       <div class="barra">
@@ -62,16 +69,16 @@ onMounted(async () => {
         </select>
       </div>
 
-      <section v-for="g in grupos" :key="g.nome" class="grupo">
+      <section v-for="(g, gi) in grupos" :key="g.nome" class="grupo">
         <h3>{{ g.nome }}</h3>
         <ul class="lista-aj">
-          <li v-for="p in g.itens" :key="p.id" class="linha-aj clicavel" @click="alternar(p)">
+          <li v-for="(p, pi) in g.itens" :key="p.id" class="linha-aj clicavel" @click="alternar(p)">
             <span class="miniatura"><FotoItem :chave="p.fotoKey" :alt="p.nome" /></span>
             <span class="texto-aj">
               <strong>{{ p.nome }}</strong>
               <small :class="{ cozinha: p.centroCusto === 'COZINHA' }">{{ p.centroCusto === 'COZINHA' ? 'Sai na comanda da cozinha' : 'Só na comanda geral' }}</small>
             </span>
-            <label class="so-chave" @click.stop>
+            <label class="so-chave" :data-tutorial="gi === 0 && pi === 0 ? 'coz-chave' : undefined" @click.stop>
               <input type="checkbox" :checked="p.centroCusto === 'COZINHA'" :disabled="salvando.has(p.id)" :aria-label="`${p.nome} é item de cozinha`" @change="alternar(p)" />
               <span class="trilho-chave" aria-hidden="true"><i /></span>
             </label>
@@ -85,6 +92,8 @@ onMounted(async () => {
       <button type="button" class="bt bt-primario acao" @click="emit('fechar')">Concluir</button>
     </template>
   </ModalBase>
+  <TutorialSimples v-if="tutorialAberto" v-model:passo="passoTutorial" titulo="Itens da cozinha" :passos="TUTORIAL_COZINHA" @fechar="tutorialAberto = false" @mostrar="mostrarNaTela" />
+  <DestaqueTutorial v-if="destaque" :alvo="destaque.alvo" :titulo="destaque.titulo" :texto="destaque.texto" @voltar="voltarAoTutorial" />
 </template>
 
 <style scoped src="./ajustes.css"></style>

@@ -49,6 +49,7 @@ onBeforeUnmount(() => {
           <h2>{{ titulo }}</h2>
           <p v-if="subtitulo">{{ subtitulo }}</p>
         </div>
+        <slot name="acoes" />
         <button type="button" class="fechar" aria-label="Fechar" @click="emit('fechar')">
           <svg class="x" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           <svg class="seta" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
@@ -92,6 +93,7 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--cor-linha);
 }
 .titulos {
+  flex: 1;
   display: grid;
   gap: 3px;
   min-width: 0;

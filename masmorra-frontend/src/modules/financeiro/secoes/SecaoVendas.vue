@@ -66,14 +66,14 @@ const maxCategoria = computed(() => Math.max(1, ...categorias.value.map((c) => c
 
 <template>
   <div class="secao" :class="{ carregando }">
-    <div class="fin-kpis quatro">
+    <div data-tutorial="fin-vendas-kpis" class="fin-kpis quatro">
       <Kpi rotulo="Faturamento" :valor="moeda(atual?.receitaLiquida)" :variacao="atual && anterior ? variacao(atual.receitaLiquida, anterior.receitaLiquida) : null" :comparacao="intervalo.comparacao" />
       <Kpi rotulo="Vendas" :valor="String(atual?.vendas ?? 0)" :variacao="atual && anterior ? variacao(atual.vendas, anterior.vendas) : null" :comparacao="intervalo.comparacao" />
       <Kpi rotulo="Ticket médio" :valor="moeda(atual?.ticketMedio)" :variacao="atual && anterior ? variacao(atual.ticketMedio, anterior.ticketMedio) : null" :comparacao="intervalo.comparacao" />
       <Kpi rotulo="Descontos dados" :valor="moeda(atual?.descontos)" inverso :variacao="atual && anterior ? variacao(atual.descontos, anterior.descontos) : null" :comparacao="intervalo.comparacao" />
     </div>
 
-    <section class="fin-cartao">
+    <section data-tutorial="fin-calor" class="fin-cartao">
       <header class="fin-cab">
         <div>
           <h2>Quando o bar vende</h2>
@@ -83,7 +83,7 @@ const maxCategoria = computed(() => Math.max(1, ...categorias.value.map((c) => c
       <MapaCalor :dados="calor" />
     </section>
 
-    <section class="fin-cartao">
+    <section data-tutorial="fin-matriz" class="fin-cartao">
       <header class="fin-cab">
         <div>
           <h2>Engenharia de cardápio</h2>
@@ -94,7 +94,7 @@ const maxCategoria = computed(() => Math.max(1, ...categorias.value.map((c) => c
     </section>
 
     <div class="fin-meio">
-      <section class="fin-cartao">
+      <section data-tutorial="fin-abc" class="fin-cartao">
         <header class="fin-cab">
           <div>
             <h2>Curva ABC</h2>
@@ -138,7 +138,7 @@ const maxCategoria = computed(() => Math.max(1, ...categorias.value.map((c) => c
           <p v-else class="fin-vazio">Sem vendas no período.</p>
         </section>
 
-        <section class="fin-cartao">
+        <section data-tutorial="fin-parados" class="fin-cartao">
           <header class="fin-cab">
             <div>
               <h2>Parados no estoque</h2>

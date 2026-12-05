@@ -33,12 +33,12 @@ class RegistroVendaJdbc extends JdbcSuporte implements RegistroVenda {
         for (ItemGravar i : v.itens()) {
             executar("""
                     insert into venda.venda_item (id, venda_id, tipo, produto_id, combo_id, nome, quantidade, preco_unitario,
-                                                  subtotal, custo_unitario, centro_custo)
-                    values (:id, :venda, :tipo, :produto, :combo, :nome, :qtd, :preco, :subtotal, :custo, :centro)
+                                                  subtotal, custo_unitario, centro_custo, adicionais)
+                    values (:id, :venda, :tipo, :produto, :combo, :nome, :qtd, :preco, :subtotal, :custo, :centro, :adicionais)
                     """, p("id", Ids.novo()).e("venda", v.id()).e("tipo", i.tipo()).e("produto", i.produtoId()).e("combo", i.comboId())
                     .e("nome", i.nome()).e("qtd", i.quantidade()).e("preco", i.precoUnitario())
                     .e("subtotal", i.precoUnitario().multiply(BigDecimal.valueOf(i.quantidade()))).e("custo", i.custoUnitario())
-                    .e("centro", i.centroCusto()));
+                    .e("centro", i.centroCusto()).e("adicionais", i.adicionais()));
         }
         for (Pagamentos.Linha pg : v.pagamentos()) {
             executar("""

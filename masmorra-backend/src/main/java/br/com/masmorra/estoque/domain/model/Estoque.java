@@ -36,14 +36,19 @@ public final class Estoque {
                           boolean estoqueBaixo, String centroCusto, String fornecedor, String fotoKey, long version) {
     }
 
+    /** {@code quantidade} líquida; {@code fator} de correção (bruto = quantidade x fator); custo pelo bruto. */
     public record ItemFicha(UUID insumoId, String insumoNome, String unidade, String insumoTipo, BigDecimal quantidade,
-                            BigDecimal custo) {
+                            BigDecimal custo, BigDecimal fator) {
     }
 
     public record ProdutoDetalhe(Produto produto, List<ItemFicha> ficha) {
     }
 
-    public record ItemFichaForm(UUID insumoId, BigDecimal quantidade) {
+    /** Linha de ficha: quantidade líquida e fator de correção (vazio = 1). */
+    public record ItemFichaForm(UUID insumoId, BigDecimal quantidade, BigDecimal fator) {
+        public ItemFichaForm(UUID insumoId, BigDecimal quantidade) {
+            this(insumoId, quantidade, null);
+        }
     }
 
     /**

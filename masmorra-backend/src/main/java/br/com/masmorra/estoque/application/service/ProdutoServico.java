@@ -79,6 +79,7 @@ public class ProdutoServico {
     public ProdutoDetalhe atualizar(UUID bar, UUID id, ProdutoForm f) {
         Produto atual = buscar(bar, id);
         if ("CHOPP".equals(atual.tipo())) throw new NegocioException("Chopp é editado em Estoque → Chopp.");
+        if ("PREPARO".equals(atual.tipo())) throw new NegocioException("Pré-preparo é editado em Estoque → Receitas.");
         if (!atual.tipo().equals(f.tipo())) throw ValidacaoException.campo("tipo", "O tipo de um produto não pode ser trocado.");
         if (f.version() == null) throw ValidacaoException.campo("version", "Versão obrigatória.");
         RegrasEstoque.validarProduto(f, false);
@@ -117,6 +118,7 @@ public class ProdutoServico {
         Produto p = buscar(bar, id);
         if ("COMPOSTO".equals(p.tipo())) throw new NegocioException("Produto com ficha técnica não tem estoque próprio: dê entrada nos insumos.");
         if ("CHOPP".equals(p.tipo())) throw new NegocioException("Chopp entra por barril: Estoque → Chopp.");
+        if ("PREPARO".equals(p.tipo())) throw new NegocioException("Pré-preparo entra pela produção: Estoque → Receitas → Produzir.");
         new Validador().positivo("quantidade", f.quantidade(), "Informe a quantidade.").lancar();
         if (f.custoUnitario() != null && f.custoUnitario().signum() < 0) throw ValidacaoException.campo("custoUnitario", "Não pode ser negativo.");
         BigDecimal novoCusto = f.custoUnitario() == null ? null

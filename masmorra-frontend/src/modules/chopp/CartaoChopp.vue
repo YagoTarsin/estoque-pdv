@@ -27,7 +27,7 @@ const rendimentoBaixo = computed(() => r.value.rendimentoMedio !== null && r.val
         <p v-if="copos.length">{{ copos.join('  ·  ') }}</p>
         <p v-else class="sem-copo">Sem copo cadastrado</p>
       </div>
-      <button type="button" class="mais" aria-label="Mais opções do chopp" aria-haspopup="menu" @click="emit('menu', $event.currentTarget as HTMLElement)">
+      <button type="button" data-tutorial="menu" class="mais" aria-label="Mais opções do chopp" aria-haspopup="menu" @click="emit('menu', $event.currentTarget as HTMLElement)">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
       </button>
     </header>
@@ -37,7 +37,7 @@ const rendimentoBaixo = computed(() => r.value.rendimentoMedio !== null && r.val
       <span>Os copos já somam {{ litros(t.vendidoMl) }} L num barril de {{ litrosCurto(t.volumeMl) }} L. <b>Ele já foi trocado?</b> Registre a troca com o horário em que aconteceu.</span>
     </p>
 
-    <div class="meio">
+    <div class="meio" data-tutorial="nivel">
       <NivelBarril :volume-ml="t?.volumeMl" :estimado-ml="t?.estimadoMl" :restante-ml="t?.restanteMl" :alerta="r.passouDoVolume" />
       <div v-if="t" class="dados">
         <p class="barril-nome">Barril nº {{ t.numero }} <small>na torneira {{ aberto(t.abertoEm) }}</small></p>
@@ -60,7 +60,7 @@ const rendimentoBaixo = computed(() => r.value.rendimentoMedio !== null && r.val
         nº {{ b.numero }} · {{ b.situacao === 'RESERVA' ? `≈ ${litros(b.estimadoMl)} L` : `${litrosCurto(b.volumeMl)} L` }}
       </span>
       <span v-if="!naFila.length" class="vazia">vazia</span>
-      <button v-if="podeBarris" type="button" class="add" @click="emit('barris')">
+      <button v-if="podeBarris" type="button" data-tutorial="barril" class="add" @click="emit('barris')">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         Barril
       </button>
@@ -75,12 +75,12 @@ const rendimentoBaixo = computed(() => r.value.rendimentoMedio !== null && r.val
     </p>
 
     <div v-if="podeOperar" class="acoes">
-      <button v-if="t" type="button" class="bt bt-primario trocar" @click="emit('trocar')">
+      <button v-if="t" type="button" data-tutorial="trocar" class="bt bt-primario trocar" @click="emit('trocar')">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg>
         Trocar barril
       </button>
       <button v-else-if="podeBarris" type="button" class="bt bt-primario trocar" @click="emit('barris')">Lançar barril</button>
-      <button v-if="t" type="button" class="bt medir" @click="emit('medir')">Medir</button>
+      <button v-if="t" type="button" data-tutorial="medir" class="bt medir" @click="emit('medir')">Medir</button>
     </div>
   </article>
 </template>

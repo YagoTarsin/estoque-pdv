@@ -141,7 +141,7 @@ async function depoisDeSalvar() {
 
 <template>
   <div class="secao" :class="{ carregando }">
-    <div class="fin-kpis quatro">
+    <div data-tutorial="fin-contas" class="fin-kpis quatro">
       <Kpi rotulo="Vencidas" :valor="moeda(dados?.vencido)" :tom="dados?.qtdVencidas ? 'alerta' : undefined" :detalhe="dados ? (dados.qtdVencidas ? `${dados.qtdVencidas} ${dados.qtdVencidas === 1 ? 'conta' : 'contas'} — pague ou renegocie` : 'Nenhuma conta vencida ✓') : ''" />
       <Kpi rotulo="Vencem em 7 dias" :valor="moeda(dados?.proximos7)" :detalhe="dados?.venceHoje ? `${moeda(dados.venceHoje)} vence hoje` : 'de hoje até daqui a uma semana'" />
       <Kpi rotulo="Total a pagar" :valor="moeda(dados?.pendenteTotal)" :detalhe="`${dados?.pendentes.length ?? 0} ${dados?.pendentes.length === 1 ? 'conta pendente' : 'contas pendentes'}`" />
@@ -155,7 +155,7 @@ async function depoisDeSalvar() {
             <h2>A pagar</h2>
             <p>Todas as contas pendentes, da que vence primeiro</p>
           </div>
-          <button v-if="pode('FINANCEIRO_CRIAR')" type="button" class="bt bt-primario pequeno nova" @click="formulario = { despesa: null }">
+          <button v-if="pode('FINANCEIRO_CRIAR')" type="button" data-tutorial="fin-nova-conta" class="bt bt-primario pequeno nova" @click="formulario = { despesa: null }">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             Nova conta
           </button>

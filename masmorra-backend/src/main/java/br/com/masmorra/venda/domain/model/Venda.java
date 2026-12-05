@@ -22,7 +22,11 @@ public final class Venda {
      * deixa adicionar; o backend não bloqueia (o saldo pode estar errado; a contagem corrige).
      */
     public record ItemCatalogo(String tipo, UUID id, String nome, UUID categoriaId, BigDecimal precoVenda, String fotoKey,
-                               String centroCusto, boolean disponivel, String motivo) {
+                               String centroCusto, boolean disponivel, String motivo, Integer restam, List<AdicionalPdv> adicionais) {
+    }
+
+    /** Adicional que o item aceita (escolhido na hora de pôr no carrinho). */
+    public record AdicionalPdv(UUID id, String nome, BigDecimal precoVenda) {
     }
 
     public record Catalogo(List<CategoriaPdv> categorias, List<ItemCatalogo> itens) {
@@ -33,14 +37,15 @@ public final class Venda {
     }
 
     // ---------------------------------------------------------------- venda
-    public record ItemPedido(String tipo, UUID produtoId, UUID comboId, Integer quantidade) {
+    /** {@code adicionais}: ids dos adicionais escolhidos (só para PRODUTO). */
+    public record ItemPedido(String tipo, UUID produtoId, UUID comboId, Integer quantidade, List<UUID> adicionais) {
     }
 
     public record NovaVendaForm(List<ItemPedido> itens, BigDecimal desconto, List<Pagamentos.Entrada> pagamentos) {
     }
 
     public record ItemVendido(String tipo, UUID produtoId, UUID comboId, String nome, int quantidade, BigDecimal precoUnitario,
-                              BigDecimal subtotal, String centroCusto) {
+                              BigDecimal subtotal, String centroCusto, String adicionais) {
     }
 
     public record PagamentoVenda(String metodo, String tipoCartao, BigDecimal valor, BigDecimal valorRecebido, BigDecimal troco) {

@@ -68,7 +68,7 @@ function textoDif(v: number | null) {
       <Kpi rotulo="A receber em contas" :valor="moeda(aReceber)" :detalhe="`${contas.length} ${contas.length === 1 ? 'conta aberta agora' : 'contas abertas agora'}`" />
     </div>
 
-    <section class="fin-cartao">
+    <section data-tutorial="fin-caixa" class="fin-cartao">
       <header class="fin-cab">
         <div>
           <h2>Diferença por caixa</h2>
