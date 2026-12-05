@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { mensagemDeErro } from '@/api/http'
 import FolhaAcoes from '@/components/comum/FolhaAcoes.vue'
 import FolhaEscolha from '@/components/comum/FolhaEscolha.vue'
@@ -54,6 +55,7 @@ const buscaAberta = ref(false)
 const campoBusca = ref<HTMLInputElement | null>(null)
 const folhaFiltro = ref(false)
 const folhaMais = ref(false)
+const router = useRouter()
 const detalheAberto = ref(false)
 let soltarDetalhe: ((opcoes?: { navegando?: boolean }) => void) | null = null
 
@@ -72,7 +74,7 @@ function fecharDetalhe() {
   soltarDetalhe?.()
   soltarDetalhe = null
 }
-// saindo da tela (ex.: "Gerenciar barris" leva para Ajustes) o passo do histórico fica: voltar não pode desfazer a navegação
+// saindo da tela (ex.: "Barris e trocas" leva para a tela de chopp) o passo do histórico fica: voltar não pode desfazer a navegação
 onBeforeUnmount(() => soltarDetalhe?.({ navegando: true }))
 
 function verAlertas() {
@@ -95,12 +97,14 @@ function escolherFiltro(id: string) {
   folhaFiltro.value = false
 }
 const acoesMais = computed(() => [
+  { id: 'chopp', rotulo: 'Chopp e barris', descricao: 'Torneiras, troca de barril e desperdício', icone: 'historico' as const },
   ...(pode('ESTOQUE_EDITAR') ? [{ id: 'contagem', rotulo: 'Fazer contagem', descricao: 'Conferir o estoque item por item', icone: 'contagem' as const }] : []),
   { id: 'csv', rotulo: 'Exportar CSV', descricao: 'Planilha com os itens da lista', icone: 'baixar' as const },
 ])
 function escolherMais(id: string) {
   folhaMais.value = false
   if (id === 'contagem') contagem.value = true
+  else if (id === 'chopp') router.push(rotaChopp)
   else exportarCsv()
 }
 
@@ -152,7 +156,7 @@ watch(selecionadoId, async (id) => {
 })
 
 /** Ação principal de cada tipo: entrada (produto/insumo), ficha (composto) ou barris (chopp, em Ajustes). */
-const rotaChopp = { name: 'configuracoes', query: { abrir: 'chopp' } }
+const rotaChopp = { name: 'chopp' }
 function executarAcao(p: Produto) {
   if (p.tipo === 'COMPOSTO') formulario.value = { id: p.id }
   else if (p.tipo !== 'CHOPP') movimento.value = { produto: p, modo: 'ENTRADA' }
@@ -234,6 +238,9 @@ onMounted(async () => {
           </button>
         </template>
         <template v-else>
+          <RouterLink :to="rotaChopp" class="bt redondo" aria-label="Chopp e barris" title="Chopp e barris">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h10v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z" /><path d="M16 10h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2" /><path d="M6 7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3" /><path d="M9.5 11v6M12.5 11v6" /></svg>
+          </RouterLink>
           <button v-if="pode('ESTOQUE_EDITAR')" type="button" class="bt redondo" aria-label="Fazer contagem" title="Fazer contagem" @click="contagem = true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 11l2 2 4-4M9 17h6" /></svg>
           </button>
@@ -347,7 +354,7 @@ onMounted(async () => {
         <div><span>Margem</span><strong>{{ margem(selecionado) }}</strong></div>
       </div>
       <div class="acoes-detalhe">
-        <RouterLink v-if="selecionado.tipo === 'CHOPP'" :to="rotaChopp" class="bt bt-primario cresce">Gerenciar barris</RouterLink>
+        <RouterLink v-if="selecionado.tipo === 'CHOPP'" :to="rotaChopp" class="bt bt-primario cresce">Barris e trocas</RouterLink>
         <button v-else-if="pode('ESTOQUE_EDITAR')" type="button" class="bt bt-primario cresce" @click="executarAcao(selecionado)">{{ selecionado.tipo === 'COMPOSTO' ? 'Editar ficha técnica' : 'Registrar entrada' }}</button>
         <button v-if="pode('ESTOQUE_EDITAR') && selecionado.tipo !== 'COMPOSTO' && selecionado.tipo !== 'CHOPP'" type="button" class="bt" @click="movimento = { produto: selecionado, modo: 'PERDA' }">Perda</button>
         <button v-if="pode('ESTOQUE_EDITAR') && selecionado.tipo !== 'CHOPP' && selecionado.tipo !== 'COMPOSTO'" type="button" class="bt" @click="formulario = { id: selecionado.id }">Editar</button>

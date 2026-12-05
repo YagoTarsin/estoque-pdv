@@ -2,15 +2,20 @@ package br.com.masmorra.estoque.adapter.out.persistence;
 
 import br.com.masmorra.estoque.application.port.out.EstoqueRepositorio;
 import br.com.masmorra.estoque.domain.model.Estoque.Barril;
+import br.com.masmorra.estoque.domain.model.Estoque.BarrilFechado;
 import br.com.masmorra.estoque.domain.model.Estoque.Categoria;
 import br.com.masmorra.estoque.domain.model.Estoque.Chopp;
 import br.com.masmorra.estoque.domain.model.Estoque.Combo;
 import br.com.masmorra.estoque.domain.model.Estoque.Dose;
 import br.com.masmorra.estoque.domain.model.Estoque.ItemFicha;
 import br.com.masmorra.estoque.domain.model.Estoque.ItemFichaForm;
+import br.com.masmorra.estoque.domain.model.Estoque.Medicao;
 import br.com.masmorra.estoque.domain.model.Estoque.Movimento;
 import br.com.masmorra.estoque.domain.model.Estoque.Produto;
+import br.com.masmorra.estoque.domain.model.Estoque.ResumoChopp;
 import br.com.masmorra.estoque.domain.model.Estoque.TipoPerda;
+import br.com.masmorra.estoque.domain.model.Estoque.TrocaRegistrada;
+import br.com.masmorra.estoque.domain.model.RegrasChopp;
 import br.com.masmorra.shared.domain.Ids;
 import br.com.masmorra.shared.infra.persistence.JdbcSuporte;
 import br.com.masmorra.shared.infra.security.UsuarioAutenticado;
@@ -395,73 +400,155 @@ class EstoqueJdbcRepositorio extends JdbcSuporte implements EstoqueRepositorio {
     // ================================================================ chopp
     private static final String CHOPP = """
             select p.id, p.nome, p.categoria_id, c.nome as categoria_nome, p.quantidade, p.preco_custo, p.estoque_minimo,
-                   p.fornecedor, p.foto_key, p.version
+                   p.fornecedor, p.foto_key, p.chopp_perda_pct, p.chopp_barril_ml, p.chopp_barril_custo, p.chopp_tara_kg, p.version
               from catalogo.produto p left join catalogo.categoria c on c.id = p.categoria_id and c.deleted_at is null
              where p.bar_id = :bar and p.tipo = 'CHOPP' and p.deleted_at is null
             """;
 
-    private Chopp mapearChopp(java.sql.ResultSet rs) throws java.sql.SQLException {
-        UUID id = uuid(rs, "id");
-        return new Chopp(id, rs.getString("nome"), uuid(rs, "categoria_id"), rs.getString("categoria_nome"),
-                rs.getBigDecimal("quantidade"), rs.getBigDecimal("preco_custo"), rs.getBigDecimal("estoque_minimo"),
-                rs.getString("fornecedor"), rs.getString("foto_key"), null, null, rs.getLong("version"));
+    /** Linha do chopp, antes de juntar copos, barris e resumo. */
+    private record LinhaChopp(UUID id, String nome, UUID categoriaId, String categoriaNome, BigDecimal quantidade, BigDecimal custoMl,
+                              BigDecimal estoqueMinimo, String fornecedor, String fotoKey, BigDecimal perdaPct, BigDecimal barrilMl,
+                              BigDecimal barrilCusto, BigDecimal taraKg, long version) {
     }
 
-    private Chopp completar(Chopp c) {
-        return new Chopp(c.id(), c.nome(), c.categoriaId(), c.categoriaNome(), c.quantidadeMl(), c.custoMl(), c.estoqueMinimo(),
-                c.fornecedor(), c.fotoKey(), doses(c.id()), barris(c.id()), c.version());
-    }
+    private static final RowMapper<LinhaChopp> MAP_CHOPP = (rs, i) -> {
+        BigDecimal custoMl = rs.getBigDecimal("preco_custo");
+        BigDecimal barrilMl = rs.getBigDecimal("chopp_barril_ml") != null ? rs.getBigDecimal("chopp_barril_ml") : RegrasChopp.BARRIL_PADRAO_ML;
+        BigDecimal barrilCusto = rs.getBigDecimal("chopp_barril_custo") != null ? rs.getBigDecimal("chopp_barril_custo")
+                : RegrasChopp.dinheiro(custoMl.multiply(barrilMl));
+        return new LinhaChopp(uuid(rs, "id"), rs.getString("nome"), uuid(rs, "categoria_id"), rs.getString("categoria_nome"),
+                rs.getBigDecimal("quantidade"), custoMl, rs.getBigDecimal("estoque_minimo"), rs.getString("fornecedor"),
+                rs.getString("foto_key"), RegrasChopp.pct(rs.getBigDecimal("chopp_perda_pct")), barrilMl, barrilCusto,
+                rs.getBigDecimal("chopp_tara_kg"), rs.getLong("version"));
+    };
 
-    private List<Dose> doses(UUID choppId) {
-        return lista("""
-                select p.id, p.nome, p.categoria_id, f.quantidade as ml, p.preco_venda, f.quantidade * ch.preco_custo as custo
+    private Chopp completar(LinhaChopp c) {
+        List<Barril> barris = barrisAtivos(c.id(), c.perdaPct());
+        // rendimento dos últimos 5 barris que secaram (os com problema distorceriam o custo do copo)
+        BigDecimal[] rend = um("""
+                select coalesce(sum(vendido_ml), 0), coalesce(sum(volume_ml), 0), count(*) from (
+                    select vendido_ml, volume_ml from estoque.barril
+                     where produto_id = :c and situacao = 'ESGOTADO' and motivo_fim = 'SECOU' and perda_pct is not null
+                     order by trocado_em desc nulls last limit 5) x
+                """, p("c", c.id()), (rs, i) -> new BigDecimal[]{rs.getBigDecimal(1), rs.getBigDecimal(2), rs.getBigDecimal(3)}).orElseThrow();
+        BigDecimal medio = RegrasChopp.rendimento(rend[0], rend[1]);
+        BigDecimal base = RegrasChopp.rendimentoBase(medio, c.perdaPct());
+        List<Dose> doses = lista("""
+                select p.id, p.nome, p.categoria_id, f.quantidade as ml, p.preco_venda
                   from catalogo.ficha_item f
                   join catalogo.produto p on p.id = f.produto_id and p.deleted_at is null
-                  join catalogo.produto ch on ch.id = f.insumo_id
-                 where f.insumo_id = :c order by f.quantidade
-                """, p("c", choppId), (rs, i) -> new Dose(uuid(rs, "id"), rs.getString("nome"), uuid(rs, "categoria_id"), rs.getBigDecimal("ml"),
-                rs.getBigDecimal("preco_venda"), rs.getBigDecimal("custo")));
+                 where f.insumo_id = :c order by f.quantidade, p.nome
+                """, p("c", c.id()), (rs, i) -> {
+            BigDecimal ml = rs.getBigDecimal("ml");
+            return new Dose(uuid(rs, "id"), rs.getString("nome"), uuid(rs, "categoria_id"), ml, rs.getBigDecimal("preco_venda"),
+                    RegrasChopp.dinheiro(ml.multiply(c.custoMl())), RegrasChopp.custoReal(ml, c.custoMl(), base));
+        });
+        Barril torneira = barris.stream().filter(b -> "NA_TORNEIRA".equals(b.situacao())).findFirst().orElse(null);
+        BigDecimal disponivel = barris.stream().map(Barril::estimadoMl).reduce(BigDecimal.ZERO, BigDecimal::add);
+        Optional<TrocaRegistrada> ultima = ultimaTroca(c.id());
+        boolean podeDesfazer = ultima.filter(t -> t.trocadoEm() != null
+                        && t.trocadoEm().isAfter(java.time.Instant.now().minus(java.time.Duration.ofDays(2))))
+                .map(t -> t.proximoId() == null ? torneira == null : torneira != null && torneira.id().equals(t.proximoId()))
+                .orElse(false);
+        boolean baixo = c.estoqueMinimo() != null && c.estoqueMinimo().signum() > 0 && c.quantidade().compareTo(c.estoqueMinimo()) <= 0;
+        ResumoChopp resumo = new ResumoChopp(torneira == null ? null : torneira.id(),
+                torneira != null && torneira.vendidoMl().compareTo(torneira.volumeMl()) > 0, RegrasChopp.ml(disponivel),
+                (int) barris.stream().filter(b -> !"NA_TORNEIRA".equals(b.situacao())).count(), medio, rend[2].intValue(), base,
+                podeDesfazer, ultima.map(TrocaRegistrada::trocadoEm).orElse(null), baixo);
+        return new Chopp(c.id(), c.nome(), c.categoriaId(), c.categoriaNome(), c.quantidade(), c.custoMl(), c.estoqueMinimo(),
+                c.fornecedor(), c.fotoKey(), c.perdaPct(), c.barrilMl(), c.barrilCusto(), c.taraKg(), doses, barris, resumo, c.version());
     }
 
     @Override
     public List<Chopp> chopps(UUID bar) {
-        return lista(CHOPP + " order by lower(p.nome)", p("bar", bar), (rs, i) -> mapearChopp(rs)).stream().map(this::completar).toList();
+        return lista(CHOPP + " order by lower(p.nome)", p("bar", bar), MAP_CHOPP).stream().map(this::completar).toList();
     }
 
     @Override
     public Optional<Chopp> chopp(UUID bar, UUID id) {
-        return um(CHOPP + " and p.id = :id", p("bar", bar).e("id", id), (rs, i) -> mapearChopp(rs)).map(this::completar);
+        return um(CHOPP + " and p.id = :id", p("bar", bar).e("id", id), MAP_CHOPP).map(this::completar);
     }
+
+    @Override
+    public void gravarConfigChopp(UUID bar, UUID id, BigDecimal perdaPct, BigDecimal barrilMl, BigDecimal barrilCusto, BigDecimal taraKg) {
+        executar("""
+                update catalogo.produto set chopp_perda_pct = :pct, chopp_barril_ml = :ml, chopp_barril_custo = :custo,
+                       chopp_tara_kg = cast(:tara as numeric), updated_at = now(), updated_by = :quem
+                 where id = :id and bar_id = :bar and tipo = 'CHOPP'
+                """, p("id", id).e("bar", bar).e("pct", perdaPct).e("ml", barrilMl).e("custo", barrilCusto).e("tara", taraKg)
+                .e("quem", usuarioId()));
+    }
+
+    @Override
+    public void travarChopp(UUID bar, UUID id) {
+        lista("select id from catalogo.produto where id = :id and bar_id = :bar for update", p("id", id).e("bar", bar),
+                (rs, i) -> uuid(rs, "id"));
+    }
+
+    private static final String BARRIL = """
+            select b.id, b.numero, b.volume_ml, b.vendido_ml, b.custo, b.situacao, b.aberto_em,
+                   m.id as m_id, m.medido_em, m.restante_ml as m_restante, m.vendido_ml as m_vendido, m.peso_kg, m.usuario_nome as m_usuario,
+                   coalesce(p.chopp_perda_pct, 8) as pct
+              from estoque.barril b
+              join catalogo.produto p on p.id = b.produto_id
+              left join lateral (select x.* from estoque.barril_medicao x where x.barril_id = b.id order by x.medido_em desc limit 1) m on true
+             where b.situacao <> 'ESGOTADO'
+            """;
 
     private static final RowMapper<Barril> MAP_BARRIL = (rs, i) -> {
         BigDecimal vol = rs.getBigDecimal("volume_ml");
         BigDecimal vend = rs.getBigDecimal("vendido_ml");
+        BigDecimal pct = rs.getBigDecimal("pct");
+        Medicao med = null;
+        if (rs.getObject("m_id") != null) {
+            BigDecimal restante = rs.getBigDecimal("m_restante");
+            BigDecimal vendidoMed = rs.getBigDecimal("m_vendido");
+            BigDecimal[] parcial = RegrasChopp.parcial(vol, restante, vendidoMed);
+            med = new Medicao(uuid(rs, "m_id"), instante(rs, "medido_em"), restante, vendidoMed, rs.getBigDecimal("peso_kg"),
+                    rs.getString("m_usuario"), parcial[0], parcial[1], parcial[2]);
+        }
         return new Barril(uuid(rs, "id"), rs.getInt("numero"), vol, vend, vol.subtract(vend).max(BigDecimal.ZERO),
-                rs.getBigDecimal("custo"), rs.getString("situacao"), instante(rs, "aberto_em"), instante(rs, "esgotado_em"));
+                RegrasChopp.estimado(vol, vend, pct, med == null ? null : med.restanteMl(), med == null ? null : med.vendidoMl()),
+                rs.getBigDecimal("custo"), rs.getString("situacao"), instante(rs, "aberto_em"), med);
     };
 
-    @Override
-    public List<Barril> barris(UUID choppId) {
-        return lista("""
-                select id, numero, volume_ml, vendido_ml, custo, situacao, aberto_em, esgotado_em from estoque.barril
-                 where produto_id = :c
-                 order by case situacao when 'NA_TORNEIRA' then 0 when 'CHEIO' then 1 else 2 end, numero
+    private List<Barril> barrisAtivos(UUID choppId, BigDecimal pct) {
+        return lista(BARRIL + """
+                 and b.produto_id = :c
+                 order by case b.situacao when 'NA_TORNEIRA' then 0 when 'RESERVA' then 1 else 2 end, b.numero
                 """, p("c", choppId), MAP_BARRIL);
     }
 
     @Override
-    public Optional<Barril> barril(UUID bar, UUID id, UUID[] choppId) {
-        Optional<UUID> dono = um("select produto_id from estoque.barril where id = :id and bar_id = :bar", p("id", id).e("bar", bar),
-                (rs, i) -> uuid(rs, "produto_id"));
-        if (dono.isEmpty()) return Optional.empty();
-        choppId[0] = dono.get();
-        return um("select id, numero, volume_ml, vendido_ml, custo, situacao, aberto_em, esgotado_em from estoque.barril where id = :id",
-                p("id", id), MAP_BARRIL);
+    public Optional<Barril> barrilAtivo(UUID choppId, UUID barrilId) {
+        return um(BARRIL + " and b.produto_id = :c and b.id = :id", p("c", choppId).e("id", barrilId), MAP_BARRIL);
     }
 
     @Override
-    public boolean temTorneira(UUID choppId) {
-        return existe("select count(*) from estoque.barril where produto_id = :c and situacao = 'NA_TORNEIRA'", p("c", choppId));
+    public Optional<Barril> barrilDoBar(UUID bar, UUID barrilId, UUID[] choppId) {
+        Optional<UUID> dono = um("select produto_id from estoque.barril where id = :id and bar_id = :bar", p("id", barrilId).e("bar", bar),
+                (rs, i) -> uuid(rs, "produto_id"));
+        if (dono.isEmpty()) return Optional.empty();
+        choppId[0] = dono.get();
+        return barrilAtivo(dono.get(), barrilId);
+    }
+
+    @Override
+    public Optional<Barril> torneira(UUID choppId) {
+        return um(BARRIL + " and b.produto_id = :c and b.situacao = 'NA_TORNEIRA'", p("c", choppId), MAP_BARRIL);
+    }
+
+    @Override
+    public Optional<Barril> proximoDaFila(UUID choppId) {
+        return um(BARRIL + """
+                 and b.produto_id = :c and b.situacao in ('RESERVA', 'CHEIO')
+                 order by case b.situacao when 'RESERVA' then 0 else 1 end, b.numero, b.created_at limit 1
+                """, p("c", choppId), MAP_BARRIL);
+    }
+
+    @Override
+    public int proximoNumeroBarril(UUID choppId) {
+        return (int) contar("select coalesce(max(numero), 0) + 1 from estoque.barril where produto_id = :c", p("c", choppId));
     }
 
     @Override
@@ -474,33 +561,177 @@ class EstoqueJdbcRepositorio extends JdbcSuporte implements EstoqueRepositorio {
     public void inserirBarril(UUID bar, UUID id, UUID choppId, int numero, BigDecimal volume, BigDecimal custo, String situacao) {
         executar("""
                 insert into estoque.barril (id, bar_id, produto_id, numero, volume_ml, custo, situacao, aberto_em, created_by, updated_by)
-                values (:id, :bar, :c, :n, :vol, :custo, :sit, case when :sit = 'NA_TORNEIRA' then now() end, :quem, :quem)
+                values (:id, :bar, :c, :n, :vol, :custo, :sit, case when cast(:sit as varchar) = 'NA_TORNEIRA' then now() end, :quem, :quem)
                 """, p("id", id).e("bar", bar).e("c", choppId).e("n", numero).e("vol", volume).e("custo", custo).e("sit", situacao)
                 .e("quem", usuarioId()));
     }
 
     @Override
-    public void encerrarBarril(UUID id) {
+    public void apagarBarril(UUID id) {
+        executar("delete from estoque.barril where id = :id and situacao = 'CHEIO' and vendido_ml = 0", p("id", id));
+    }
+
+    @Override
+    public void somarVendido(UUID barrilId, BigDecimal deltaMl) {
         executar("""
-                update estoque.barril set situacao = 'ESGOTADO', esgotado_em = now(), updated_at = now(), updated_by = :quem,
-                       version = version + 1 where id = :id
+                update estoque.barril set vendido_ml = greatest(0, vendido_ml + :d), updated_at = now(), version = version + 1
+                 where id = :id
+                """, p("id", barrilId).e("d", deltaMl));
+    }
+
+    @Override
+    public BigDecimal consumoDepois(UUID choppId, java.time.Instant desde) {
+        return jdbc.sql("""
+                        select coalesce(-sum(quantidade), 0) from estoque.movimento
+                         where produto_id = :c and tipo in ('VENDA', 'CONTA', 'DEVOLUCAO', 'CANCELAMENTO') and ocorrido_em > :desde
+                        """).params(p("c", choppId).e("desde", desde)).query(BigDecimal.class).single();
+    }
+
+    @Override
+    public void fecharBarril(UUID id, String motivo, String observacao, java.time.Instant trocadoEm, BigDecimal perdaPct,
+                             BigDecimal desperdicio, BigDecimal normal, BigDecimal excesso, BigDecimal custoDesperdicio, String usuario,
+                             UUID proximoId, String proximoEra, BigDecimal proximoVendido, BigDecimal movido) {
+        executar("""
+                update estoque.barril
+                   set situacao = 'ESGOTADO', esgotado_em = :quando, trocado_em = :quando, motivo_fim = :motivo, observacao_fim = :obs,
+                       perda_pct = :pct, desperdicio_ml = :desp, perda_normal_ml = :normal, perda_excesso_ml = :excesso,
+                       custo_desperdicio = :custo, encerrado_por = :usuario, troca_proximo_id = cast(:prox as uuid),
+                       troca_proximo_era = :era, troca_proximo_vendido_ml = :pv, troca_movido_ml = :movido,
+                       updated_at = now(), updated_by = :quem, version = version + 1
+                 where id = :id
+                """, p("id", id).e("pv", proximoVendido).e("quando", trocadoEm).e("motivo", motivo).e("obs", observacao).e("pct", perdaPct).e("desp", desperdicio)
+                .e("normal", normal).e("excesso", excesso).e("custo", custoDesperdicio).e("usuario", usuario).e("prox", proximoId)
+                .e("era", proximoEra).e("movido", movido).e("quem", usuarioId()));
+    }
+
+    @Override
+    public void retirarBarril(UUID id, java.time.Instant trocadoEm, String usuario, UUID proximoId, String proximoEra,
+                              BigDecimal proximoVendido, BigDecimal movido) {
+        executar("""
+                update estoque.barril
+                   set situacao = 'RESERVA', motivo_fim = 'RETIRADO', trocado_em = :quando, encerrado_por = :usuario,
+                       troca_proximo_id = cast(:prox as uuid), troca_proximo_era = :era, troca_proximo_vendido_ml = :pv,
+                       troca_movido_ml = :movido, updated_at = now(), updated_by = :quem, version = version + 1
+                 where id = :id
+                """, p("id", id).e("pv", proximoVendido).e("quando", trocadoEm).e("usuario", usuario).e("prox", proximoId).e("era", proximoEra)
+                .e("movido", movido).e("quem", usuarioId()));
+    }
+
+    @Override
+    public void colocarNaTorneira(UUID id, java.time.Instant quando) {
+        executar("""
+                update estoque.barril
+                   set situacao = 'NA_TORNEIRA', aberto_em = coalesce(aberto_em, :quando), motivo_fim = null, observacao_fim = null,
+                       trocado_em = null, encerrado_por = null, troca_proximo_id = null, troca_proximo_era = null, troca_movido_ml = null,
+                       troca_proximo_vendido_ml = null, updated_at = now(), updated_by = :quem, version = version + 1
+                 where id = :id
+                """, p("id", id).e("quando", quando).e("quem", usuarioId()));
+    }
+
+    @Override
+    public Optional<TrocaRegistrada> ultimaTroca(UUID choppId) {
+        return um("""
+                select id, numero, situacao, motivo_fim, troca_proximo_id, troca_proximo_era, troca_proximo_vendido_ml, troca_movido_ml,
+                       desperdicio_ml, trocado_em
+                  from estoque.barril
+                 where produto_id = :c and trocado_em is not null and motivo_fim is not null and situacao in ('ESGOTADO', 'RESERVA')
+                 order by trocado_em desc, updated_at desc limit 1
+                """, p("c", choppId), (rs, i) -> new TrocaRegistrada(uuid(rs, "id"), rs.getInt("numero"), rs.getString("situacao"),
+                rs.getString("motivo_fim"), uuid(rs, "troca_proximo_id"), rs.getString("troca_proximo_era"),
+                rs.getBigDecimal("troca_proximo_vendido_ml"), rs.getBigDecimal("troca_movido_ml"), rs.getBigDecimal("desperdicio_ml"), instante(rs, "trocado_em")));
+    }
+
+    @Override
+    public void reabrirBarril(UUID id) {
+        executar("""
+                update estoque.barril
+                   set situacao = 'NA_TORNEIRA', esgotado_em = null, motivo_fim = null, observacao_fim = null, perda_pct = null,
+                       desperdicio_ml = null, perda_normal_ml = null, perda_excesso_ml = null, custo_desperdicio = null,
+                       encerrado_por = null, trocado_em = null, troca_proximo_id = null, troca_proximo_era = null,
+                       troca_movido_ml = null, troca_proximo_vendido_ml = null, updated_at = now(), updated_by = :quem,
+                       version = version + 1
+                 where id = :id
                 """, p("id", id).e("quem", usuarioId()));
     }
 
     @Override
-    public void abrirProximoBarril(UUID choppId) {
+    public void voltarParaFila(UUID id, String situacao) {
         executar("""
-                update estoque.barril set situacao = 'NA_TORNEIRA', aberto_em = now(), updated_at = now(), version = version + 1
-                 where id = (select id from estoque.barril where produto_id = :c and situacao = 'CHEIO' order by numero, created_at limit 1)
-                   and not exists (select 1 from estoque.barril where produto_id = :c and situacao = 'NA_TORNEIRA')
-                """, p("c", choppId));
+                update estoque.barril
+                   set situacao = :sit, aberto_em = case when cast(:sit as varchar) = 'CHEIO' then null else aberto_em end,
+                       updated_at = now(), updated_by = :quem, version = version + 1
+                 where id = :id
+                """, p("id", id).e("sit", situacao).e("quem", usuarioId()));
     }
 
     @Override
-    public Optional<BigDecimal[]> menorDose(UUID choppId) {
+    public List<BigDecimal> perdasDoBarril(UUID barrilId) {
+        return lista("select quantidade from estoque.perda where origem = 'BARRIL' and origem_id = :id", p("id", barrilId),
+                (rs, i) -> rs.getBigDecimal(1));
+    }
+
+    @Override
+    public void apagarPerdasDoBarril(UUID barrilId) {
+        executar("delete from estoque.perda where origem = 'BARRIL' and origem_id = :id", p("id", barrilId));
+    }
+
+    @Override
+    public void inserirMedicao(UUID bar, UUID id, UUID barrilId, BigDecimal restante, BigDecimal vendido, BigDecimal pesoKg, String usuario) {
+        executar("""
+                insert into estoque.barril_medicao (id, bar_id, barril_id, restante_ml, vendido_ml, peso_kg, usuario_nome, created_by)
+                values (:id, :bar, :b, :r, :v, cast(:peso as numeric), :usuario, :quem)
+                """, p("id", id).e("bar", bar).e("b", barrilId).e("r", restante).e("v", vendido).e("peso", pesoKg).e("usuario", usuario)
+                .e("quem", usuarioId()));
+    }
+
+    @Override
+    public void marcarCasco(UUID bar, UUID barrilId, boolean devolvido) {
+        executar("""
+                update estoque.barril set casco_devolvido_em = case when :dev then now() end, updated_at = now(), updated_by = :quem
+                 where id = :id and bar_id = :bar and situacao = 'ESGOTADO'
+                """, p("id", barrilId).e("bar", bar).e("dev", devolvido).e("quem", usuarioId()));
+    }
+
+    @Override
+    public List<BarrilFechado> historicoChopp(UUID bar, java.time.Instant de, java.time.Instant ate, UUID choppId) {
+        return lista("""
+                select b.id, b.produto_id, p.nome as chopp_nome, b.numero, b.volume_ml, b.vendido_ml, b.custo, b.aberto_em,
+                       coalesce(b.trocado_em, b.esgotado_em) as trocado_em, b.motivo_fim, b.observacao_fim, b.perda_pct,
+                       b.desperdicio_ml, b.perda_normal_ml, b.perda_excesso_ml, b.custo_desperdicio, b.encerrado_por, b.casco_devolvido_em,
+                       (select coalesce(sum(pe.receita_potencial), 0) from estoque.perda pe
+                         where pe.origem = 'BARRIL' and pe.origem_id = b.id) as receita
+                  from estoque.barril b join catalogo.produto p on p.id = b.produto_id
+                 where b.bar_id = :bar and b.situacao = 'ESGOTADO'
+                   and coalesce(b.trocado_em, b.esgotado_em) >= :de and coalesce(b.trocado_em, b.esgotado_em) < :ate
+                   and (cast(:chopp as uuid) is null or b.produto_id = cast(:chopp as uuid))
+                 order by coalesce(b.trocado_em, b.esgotado_em) desc, p.nome
+                """, p("bar", bar).e("de", de).e("ate", ate).e("chopp", choppId), (rs, i) -> {
+            BigDecimal vol = rs.getBigDecimal("volume_ml");
+            BigDecimal desp = rs.getBigDecimal("desperdicio_ml");
+            BigDecimal pct = rs.getBigDecimal("perda_pct");
+            BigDecimal excesso = rs.getBigDecimal("perda_excesso_ml");
+            String motivo = rs.getString("motivo_fim");
+            return new BarrilFechado(uuid(rs, "id"), uuid(rs, "produto_id"), rs.getString("chopp_nome"), rs.getInt("numero"), vol,
+                    rs.getBigDecimal("vendido_ml"), rs.getBigDecimal("custo"), instante(rs, "aberto_em"), instante(rs, "trocado_em"),
+                    motivo, rs.getString("observacao_fim"), pct, desp, rs.getBigDecimal("perda_normal_ml"), excesso,
+                    rs.getBigDecimal("custo_desperdicio"), rs.getBigDecimal("receita"), RegrasChopp.rendimento(rs.getBigDecimal("vendido_ml"), vol),
+                    RegrasChopp.avaliar(motivo, pct, desp, excesso, vol), rs.getString("encerrado_por"), instante(rs, "casco_devolvido_em"));
+        });
+    }
+
+    @Override
+    public int cascosPendentes(UUID bar) {
+        return (int) contar("""
+                select count(*) from estoque.barril b join catalogo.produto p on p.id = b.produto_id and p.deleted_at is null
+                 where b.bar_id = :bar and b.situacao = 'ESGOTADO' and b.casco_devolvido_em is null and b.trocado_em is not null
+                """, p("bar", bar));
+    }
+
+    @Override
+    public Optional<BigDecimal> precoMlReferencia(UUID choppId) {
         return um("""
-                select f.quantidade, p.preco_venda from catalogo.ficha_item f join catalogo.produto p on p.id = f.produto_id
-                 where f.insumo_id = :c and p.deleted_at is null order by f.quantidade limit 1
-                """, p("c", choppId), (rs, i) -> new BigDecimal[]{rs.getBigDecimal(1), rs.getBigDecimal(2)});
+                select coalesce(avg(p.preco_venda / f.quantidade), 0) from catalogo.ficha_item f join catalogo.produto p on p.id = f.produto_id
+                 where f.insumo_id = :c and p.deleted_at is null and f.quantidade > 0 and p.preco_venda > 0
+                """, p("c", choppId), (rs, i) -> rs.getBigDecimal(1)).filter(v -> v.signum() > 0);
     }
 }

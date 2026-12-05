@@ -8,7 +8,6 @@ import { useMarcaStore } from '@/stores/marca'
 import { useTerminalStore } from '@/stores/terminal'
 import DialogAparencia from './DialogAparencia.vue'
 import DialogCategorias from './DialogCategorias.vue'
-import DialogChopp from './DialogChopp.vue'
 import DialogCombos from './DialogCombos.vue'
 import DialogCozinha from './DialogCozinha.vue'
 import DialogFichaTecnica from './DialogFichaTecnica.vue'
@@ -48,9 +47,10 @@ const campoBusca = ref<HTMLInputElement | null>(null)
 
 const abrir = (componente: Component, props?: Record<string, unknown>) => (aberta.value = { componente, props })
 
-// atalho de outras telas (ex.: Estoque → Barris abre direto o Gerenciar chopp)
+// atalho de outras telas
 onMounted(() => {
-  if (route.query.abrir === 'chopp') abrir(DialogChopp)
+  // link antigo (Estoque → Barris abria aqui): agora a tela de chopp é própria
+  if (route.query.abrir === 'chopp') router.replace({ name: 'chopp' })
   if (!marca.marca) void marca.carregar()
 })
 
@@ -63,7 +63,7 @@ const grupos = computed<{ id: string; nome: string; itens: Item[] }[]>(() => [
     itens: [
       { id: 'categorias', titulo: 'Categorias', descricao: 'Organize o cardápio e o que aparece no caixa', icone: 'categorias', palavras: 'categoria ordem ocultar pdv', acao: () => abrir(DialogCategorias) },
       { id: 'combos', titulo: 'Combos e baldes', descricao: 'Kits com preço fechado, como balde de 6', icone: 'combos', palavras: 'combo balde kit promoção', acao: () => abrir(DialogCombos) },
-      { id: 'chopp', titulo: 'Chopp e barris', descricao: 'Doses, barris e o que está na torneira', icone: 'chopp', palavras: 'chopp barril dose torneira', acao: () => abrir(DialogChopp) },
+      { id: 'chopp', titulo: 'Chopp e barris', descricao: 'Copos, barris, troca e desperdício', icone: 'chopp', palavras: 'chopp barril dose copo torneira desperdicio', acao: () => router.push({ name: 'chopp' }) },
       { id: 'drinks', titulo: 'Drinks', descricao: 'Fichas técnicas: o que vai em cada drink', icone: 'drinks', palavras: 'drink ficha técnica receita insumo', acao: () => abrir(DialogFichaTecnica, { categoria: 'Drinks' }) },
       { id: 'porcoes', titulo: 'Porções', descricao: 'Fichas técnicas das porções da cozinha', icone: 'porcoes', palavras: 'porção ficha técnica cozinha receita', acao: () => abrir(DialogFichaTecnica, { categoria: 'Cozinha' }) },
     ],

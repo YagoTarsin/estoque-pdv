@@ -19,9 +19,40 @@ export interface ProdutoForm {
   ficha?: { insumoId: string; quantidade: number }[]; version?: number
 }
 export interface Combo { id: string; nome: string; categoriaId: string | null; categoriaNome: string | null; precoVenda: number; produtoBaseId: string; produtoBaseNome: string; quantidadeBase: number; custoUnitario: number; fotoKey: string | null; version: number }
-export interface Barril { id: string; numero: number; volumeMl: number; vendidoMl: number; restanteMl: number; custo: number; situacao: 'CHEIO' | 'NA_TORNEIRA' | 'ESGOTADO'; abertoEm: string | null; esgotadoEm: string | null }
-export interface Dose { produtoId: string; nome: string; categoriaId: string | null; ml: number; precoVenda: number; custo: number }
-export interface Chopp { id: string; nome: string; categoriaId: string | null; categoriaNome: string | null; quantidadeMl: number; custoMl: number; estoqueMinimo: number; fornecedor: string | null; fotoKey: string | null; doses: Dose[]; barris: Barril[]; version: number }
+export type SituacaoBarril = 'CHEIO' | 'NA_TORNEIRA' | 'RESERVA'
+export type MotivoTroca = 'SECOU' | 'PROBLEMA' | 'RETIRAR'
+/** NORMAL, ACIMA (desperdício acima do normal), PROBLEMA, SOBROU (saiu mais copo do que o volume), RETIRADO, SEM_META (sistema antigo) */
+export type Avaliacao = 'NORMAL' | 'ACIMA' | 'PROBLEMA' | 'SOBROU' | 'RETIRADO' | 'SEM_META'
+export interface Medicao { id: string; medidoEm: string; restanteMl: number; vendidoMl: number; pesoKg: number | null; usuario: string | null; consumidoMl: number; desperdicioMl: number; rendimento: number | null }
+export interface Barril { id: string; numero: number; volumeMl: number; vendidoMl: number; restanteMl: number; estimadoMl: number; custo: number; situacao: SituacaoBarril; abertoEm: string | null; ultimaMedicao: Medicao | null }
+export interface Dose { produtoId: string; nome: string; categoriaId: string | null; ml: number; precoVenda: number; custo: number; custoReal: number }
+export interface ResumoChopp { torneiraId: string | null; passouDoVolume: boolean; disponivelMl: number; barrisNaFila: number; rendimentoMedio: number | null; barrisNoRendimento: number; rendimentoBase: number; podeDesfazer: boolean; ultimaTroca: string | null; estoqueBaixo: boolean }
+export interface Chopp {
+  id: string; nome: string; categoriaId: string | null; categoriaNome: string | null; quantidadeMl: number; custoMl: number; estoqueMinimo: number
+  fornecedor: string | null; fotoKey: string | null; perdaPct: number; barrilVolumeMl: number; barrilCusto: number; taraKg: number | null
+  doses: Dose[]; barris: Barril[]; resumo: ResumoChopp; version: number
+}
+export interface DoseForm { produtoId?: string | null; ml: number; precoVenda: number; nome?: string | null; categoriaId?: string | null }
+export interface ChoppForm {
+  nome: string; categoriaId: string | null; estoqueMinimo: number | null; fornecedor: string | null; fotoKey: string | null
+  perdaPct: number; barrilVolumeMl: number; barrilCusto: number; taraKg: number | null; doses: DoseForm[]; barrisIniciais?: number | null; version?: number
+}
+export interface BarrilForm { quantidade?: number | null; numero?: number | null; volumeMl?: number | null; custo?: number | null }
+export interface TrocaForm { motivo: MotivoTroca; observacao?: string | null; trocadoEm?: string | null; restanteMl?: number | null; pesoKg?: number | null; proximoId?: string | null; novoBarril?: BarrilForm | null; semProximo?: boolean }
+export interface Troca {
+  barrilId: string; numero: number; motivo: MotivoTroca; volumeMl: number; vendidoMl: number; movidoMl: number; rendimento: number | null
+  desperdicioMl: number | null; perdaNormalMl: number | null; perdaExcessoMl: number | null; custoDesperdicio: number | null; receitaPerdida: number | null
+  perdaPct: number; avaliacao: Avaliacao; proximoNumero: number | null
+}
+export interface BarrilFechado {
+  id: string; choppId: string; choppNome: string; numero: number; volumeMl: number; vendidoMl: number; custo: number; abertoEm: string | null; trocadoEm: string
+  motivo: string | null; observacao: string | null; perdaPct: number | null; desperdicioMl: number | null; perdaNormalMl: number | null; perdaExcessoMl: number | null
+  custoDesperdicio: number | null; receitaPerdida: number | null; rendimento: number | null; avaliacao: Avaliacao; encerradoPor: string | null; cascoDevolvidoEm: string | null
+}
+export interface HistoricoChopp {
+  barris: BarrilFechado[]; quantidade: number; compradoMl: number; vendidoMl: number; desperdicioMl: number; perdaNormalMl: number; perdaExcessoMl: number
+  custoDesperdicio: number; receitaPerdida: number; rendimentoMedio: number | null; cascosPendentes: number
+}
 export interface Movimento { id: string; tipo: string; quantidade: number; saldoApos: number; observacao: string | null; ocorridoEm: string; usuarioNome: string | null }
 export interface ResultadoContagem { contagemId: string; itens: number; faltas: number; sobras: number; custoFaltas: number }
 
@@ -45,16 +76,20 @@ export const estoqueApi = {
   salvarCombo: (c: Partial<Combo>, id?: string) => (id ? http.put<Combo>(`/combos/${id}`, c) : http.post<Combo>('/combos', c)).then((r) => r.data),
   excluirCombo: (id: string) => http.delete(`/combos/${id}`),
   chopps: () => http.get<Chopp[]>('/chopps').then((r) => r.data),
-  criarChopp: (f: { nome: string; categoriaId: string | null; estoqueMinimo: number | null; fornecedor?: string | null; fotoKey?: string | null; custoBarril?: number | null; doses: { ml: number; precoVenda: number }[]; barril?: { numero: number; volumeMl: number; custo: number } | null }) =>
-    http.post<Chopp>('/chopps', f).then((r) => r.data),
-  atualizarChopp: (id: string, f: { nome: string; categoriaId: string | null; estoqueMinimo: number | null; fornecedor?: string | null; fotoKey?: string | null; custoBarril?: number | null; version: number }) => http.put<Chopp>(`/chopps/${id}`, f).then((r) => r.data),
+  chopp: (id: string) => http.get<Chopp>(`/chopps/${id}`).then((r) => r.data),
+  criarChopp: (f: ChoppForm) => http.post<Chopp>('/chopps', f).then((r) => r.data),
+  atualizarChopp: (id: string, f: ChoppForm) => http.put<Chopp>(`/chopps/${id}`, f).then((r) => r.data),
   excluirChopp: (id: string) => http.delete(`/chopps/${id}`),
-  adicionarDose: (id: string, ml: number, precoVenda: number, nome?: string, categoriaId?: string | null) => http.post<Chopp>(`/chopps/${id}/doses`, { ml, precoVenda, nome, categoriaId }).then((r) => r.data),
-  atualizarDose: (id: string, doseId: string, f: { ml: number; precoVenda: number; nome: string; categoriaId: string | null }) => http.put<Chopp>(`/chopps/${id}/doses/${doseId}`, f).then((r) => r.data),
+  adicionarBarris: (id: string, f: BarrilForm) => http.post<Chopp>(`/chopps/${id}/barris`, f).then((r) => r.data),
+  removerBarril: (barrilId: string) => http.delete<Chopp>(`/barris/${barrilId}`).then((r) => r.data),
+  previaTroca: (id: string, motivo: MotivoTroca, trocadoEm: string | null, semProximo: boolean) =>
+    http.get<Troca>(`/chopps/${id}/troca/previa`, { params: { motivo, trocadoEm: trocadoEm || undefined, semProximo } }).then((r) => r.data),
+  trocar: (id: string, f: TrocaForm) => http.post<Troca>(`/chopps/${id}/troca`, f).then((r) => r.data),
+  desfazerTroca: (id: string) => http.post<Chopp>(`/chopps/${id}/desfazer-troca`).then((r) => r.data),
+  medir: (barrilId: string, f: { restanteMl?: number | null; pesoKg?: number | null }) => http.post<Chopp>(`/barris/${barrilId}/medicoes`, f).then((r) => r.data),
+  casco: (barrilId: string, devolvido: boolean) => http.put(`/barris/${barrilId}/casco`, { devolvido }),
+  historicoChopp: (de: string, ate: string, choppId?: string | null) => http.get<HistoricoChopp>('/chopps/historico', { params: { de, ate, choppId: choppId || undefined } }).then((r) => r.data),
   centroCusto: (id: string, centroCusto: CentroCusto) => http.put<Produto>(`/produtos/${id}/centro-custo`, { centroCusto }).then((r) => r.data),
-  removerDose: (id: string, doseId: string) => http.delete<Chopp>(`/chopps/${id}/doses/${doseId}`).then((r) => r.data),
-  adicionarBarril: (id: string, numero: number, volumeMl: number, custo: number) => http.post<Chopp>(`/chopps/${id}/barris`, { numero, volumeMl, custo }).then((r) => r.data),
-  encerrarBarril: (id: string) => http.post<{ residuoMl: number; custoPerda: number; receitaPotencial: number }>(`/barris/${id}/encerrar`).then((r) => r.data),
   enviarFoto: async (arquivo: Blob) => {
     const dados = new FormData()
     dados.append('arquivo', arquivo, 'foto.jpg')

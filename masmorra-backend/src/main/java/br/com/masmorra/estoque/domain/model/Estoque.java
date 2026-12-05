@@ -82,34 +82,105 @@ public final class Estoque {
     }
 
     // ---------------------------------------------------------------- chopp
-    public record Barril(UUID id, int numero, BigDecimal volumeMl, BigDecimal vendidoMl, BigDecimal restanteMl,
-                         BigDecimal custo, String situacao, Instant abertoEm, Instant esgotadoEm) {
+    /**
+     * Medição no meio do barril (litros informados ou pesados). {@code consumidoMl} = volume - restante (o que saiu de
+     * verdade); {@code desperdicioMl} = consumido - vendido; {@code rendimento} = vendido / consumido (%).
+     */
+    public record Medicao(UUID id, Instant medidoEm, BigDecimal restanteMl, BigDecimal vendidoMl, BigDecimal pesoKg, String usuario,
+                          BigDecimal consumidoMl, BigDecimal desperdicioMl, BigDecimal rendimento) {
     }
 
-    public record Dose(UUID produtoId, String nome, UUID categoriaId, BigDecimal ml, BigDecimal precoVenda, BigDecimal custo) {
+    /**
+     * Barril ativo (na torneira, na fila CHEIO ou RESERVA = aberto fora da torneira). {@code restanteMl} = volume - vendido
+     * (conta do sistema); {@code estimadoMl} = quanto deve ter de verdade, descontando a perda normal (ou a última medição).
+     */
+    public record Barril(UUID id, int numero, BigDecimal volumeMl, BigDecimal vendidoMl, BigDecimal restanteMl, BigDecimal estimadoMl,
+                         BigDecimal custo, String situacao, Instant abertoEm, Medicao ultimaMedicao) {
+    }
+
+    /** Copo. {@code custoReal} = custo do chopp que sai do barril para servir o copo (inclui a perda pelo rendimento). */
+    public record Dose(UUID produtoId, String nome, UUID categoriaId, BigDecimal ml, BigDecimal precoVenda, BigDecimal custo,
+                       BigDecimal custoReal) {
+    }
+
+    /**
+     * Situação do chopp para a tela: barril na torneira, se já "vendeu" mais que o volume (troca não registrada),
+     * rendimento dos últimos barris e se a última troca ainda pode ser desfeita.
+     */
+    public record ResumoChopp(UUID torneiraId, boolean passouDoVolume, BigDecimal disponivelMl, int barrisNaFila,
+                              BigDecimal rendimentoMedio, int barrisNoRendimento, BigDecimal rendimentoBase, boolean podeDesfazer,
+                              Instant ultimaTroca, boolean estoqueBaixo) {
     }
 
     public record Chopp(UUID id, String nome, UUID categoriaId, String categoriaNome, BigDecimal quantidadeMl,
                         BigDecimal custoMl, BigDecimal estoqueMinimo, String fornecedor, String fotoKey,
-                        List<Dose> doses, List<Barril> barris, long version) {
+                        BigDecimal perdaPct, BigDecimal barrilVolumeMl, BigDecimal barrilCusto, BigDecimal taraKg,
+                        List<Dose> doses, List<Barril> barris, ResumoChopp resumo, long version) {
     }
 
-    /** Tamanho de copo. Nome vazio = gerado ("Heineken 400ml"); categoria vazia = a do chopp. */
-    public record DoseForm(BigDecimal ml, BigDecimal precoVenda, String nome, UUID categoriaId) {
+    /** Copo. {@code produtoId} vazio = copo novo; nome vazio = gerado ("Heineken 400ml"); categoria vazia = a do chopp. */
+    public record DoseForm(UUID produtoId, BigDecimal ml, BigDecimal precoVenda, String nome, UUID categoriaId) {
     }
 
-    public record BarrilForm(Integer numero, BigDecimal volumeMl, BigDecimal custo) {
+    /** Barris que chegaram. Vazios = padrão do chopp (1 barril, volume e custo do barril padrão, próximo número). */
+    public record BarrilForm(Integer quantidade, Integer numero, BigDecimal volumeMl, BigDecimal custo) {
     }
 
-    /** Wizard "Criar chopp completo": marca + tamanhos + (opcional) primeiro barril, numa tela só. */
+    /**
+     * Cadastro do chopp numa tela só. {@code doses} = a lista completa de copos (os que não vierem são removidos na edição);
+     * {@code barrisIniciais} (só ao criar) = barris que o bar já tem, no padrão; o primeiro vai para a torneira.
+     */
     public record ChoppForm(String nome, UUID categoriaId, BigDecimal estoqueMinimo, String fornecedor, String fotoKey,
-                            List<DoseForm> doses, BarrilForm barril, BigDecimal custoBarril, Long version) {
+                            BigDecimal perdaPct, BigDecimal barrilVolumeMl, BigDecimal barrilCusto, BigDecimal taraKg,
+                            List<DoseForm> doses, Integer barrisIniciais, Long version) {
+    }
+
+    /**
+     * Troca do barril da torneira. {@code motivo}: SECOU, PROBLEMA ou RETIRAR (ainda tem chopp: vai para a reserva, com
+     * {@code restanteMl} ou {@code pesoKg} opcionais). {@code trocadoEm} vazio = agora; no passado, as vendas depois desse
+     * horário passam para o próximo barril. Próximo: {@code proximoId} da fila, {@code novoBarril} (chegou agora) ou o
+     * primeiro da fila; {@code semProximo} = fica sem chopp.
+     */
+    public record TrocaForm(String motivo, String observacao, Instant trocadoEm, BigDecimal restanteMl, BigDecimal pesoKg,
+                            UUID proximoId, BarrilForm novoBarril, Boolean semProximo) {
+    }
+
+    /**
+     * Resultado (ou prévia) da troca. {@code avaliacao}: NORMAL, ACIMA (desperdício acima do normal), PROBLEMA, SOBROU
+     * (saiu mais copo do que o volume) ou RETIRADO.
+     */
+    public record Troca(UUID barrilId, int numero, String motivo, BigDecimal volumeMl, BigDecimal vendidoMl, BigDecimal movidoMl,
+                        BigDecimal rendimento, BigDecimal desperdicioMl, BigDecimal perdaNormalMl, BigDecimal perdaExcessoMl,
+                        BigDecimal custoDesperdicio, BigDecimal receitaPerdida, BigDecimal perdaPct, String avaliacao,
+                        Integer proximoNumero) {
+    }
+
+    public record MedicaoForm(BigDecimal restanteMl, BigDecimal pesoKg) {
+    }
+
+    public record CascoForm(Boolean devolvido) {
+    }
+
+    /** Barril já trocado, para o histórico de rendimento. {@code avaliacao} como na {@link Troca} (SEM_META = trocado no sistema antigo). */
+    public record BarrilFechado(UUID id, UUID choppId, String choppNome, int numero, BigDecimal volumeMl, BigDecimal vendidoMl,
+                                BigDecimal custo, Instant abertoEm, Instant trocadoEm, String motivo, String observacao,
+                                BigDecimal perdaPct, BigDecimal desperdicioMl, BigDecimal perdaNormalMl, BigDecimal perdaExcessoMl,
+                                BigDecimal custoDesperdicio, BigDecimal receitaPerdida, BigDecimal rendimento, String avaliacao,
+                                String encerradoPor, Instant cascoDevolvidoEm) {
+    }
+
+    public record HistoricoChopp(List<BarrilFechado> barris, int quantidade, BigDecimal compradoMl, BigDecimal vendidoMl,
+                                 BigDecimal desperdicioMl, BigDecimal perdaNormalMl, BigDecimal perdaExcessoMl,
+                                 BigDecimal custoDesperdicio, BigDecimal receitaPerdida, BigDecimal rendimentoMedio,
+                                 int cascosPendentes) {
+    }
+
+    /** O que a última troca de um chopp fez (para desfazer). */
+    public record TrocaRegistrada(UUID barrilId, int numero, String situacao, String motivo, UUID proximoId, String proximoEra,
+                                  BigDecimal proximoVendidoMl, BigDecimal movidoMl, BigDecimal desperdicioMl, Instant trocadoEm) {
     }
 
     /** Gerenciar cozinha: o produto sai (COZINHA) ou não (BAR) na comanda separada da cozinha. */
     public record CentroCustoForm(String centroCusto) {
-    }
-
-    public record Encerramento(BigDecimal residuoMl, BigDecimal custoPerda, BigDecimal receitaPotencial) {
     }
 }

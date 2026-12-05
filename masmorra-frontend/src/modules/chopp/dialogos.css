@@ -1,0 +1,117 @@
+/* Partes comuns das janelas de chopp (troca, barris, medição, cadastro). Usado com <style scoped src="./dialogos.css">. */
+.bloco {
+  display: grid;
+  gap: 10px;
+}
+.bloco h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.bloco .campo {
+  display: grid;
+  gap: 6px;
+}
+.explica {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cor-texto-apagado);
+}
+
+/* segmentado pequeno (Agora / Mais cedo, Litros / Peso) */
+.seg {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  height: 42px;
+  padding: 3px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 12px;
+  background: var(--cor-painel);
+}
+.seg.largo {
+  display: flex;
+}
+.seg.largo button {
+  flex: 1;
+}
+.seg button {
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--cor-texto-apagado);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.seg button.ativa {
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+
+/* selo de avaliação: sempre com texto (e ícone no resultado), a cor só reforça */
+.selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--cor-painel-2);
+  color: var(--cor-texto-apagado);
+}
+.selo.ok {
+  color: var(--cor-sucesso);
+  background: color-mix(in srgb, var(--cor-sucesso) 14%, transparent);
+}
+.selo.alerta {
+  color: var(--cor-alerta);
+  background: color-mix(in srgb, var(--cor-alerta) 14%, transparent);
+}
+.selo.perigo {
+  color: var(--cor-perigo);
+  background: color-mix(in srgb, var(--cor-perigo) 14%, transparent);
+}
+
+/* passo de quantidade (− 2 +) */
+.passo {
+  display: flex;
+  gap: 6px;
+  height: 46px;
+}
+.passo button {
+  flex: none;
+  width: 46px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 12px;
+  background: var(--cor-painel-2);
+  color: var(--cor-texto);
+  font-size: 20px;
+  cursor: pointer;
+}
+.passo button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.passo output,
+.passo input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--cor-linha);
+  border-radius: 12px;
+  background: var(--cor-carrinho);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}

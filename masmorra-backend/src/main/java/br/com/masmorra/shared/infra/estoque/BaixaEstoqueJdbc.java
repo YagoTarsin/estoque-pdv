@@ -27,9 +27,6 @@ class BaixaEstoqueJdbc extends JdbcSuporte implements BaixaEstoque {
     }
 
     private record Barril(UUID id, BigDecimal volume, BigDecimal vendido) {
-        BigDecimal disponivel() {
-            return volume.subtract(vendido).max(BigDecimal.ZERO);
-        }
     }
 
     BaixaEstoqueJdbc(JdbcClient jdbc, UsuarioAutenticado usuario) {
@@ -96,29 +93,21 @@ class BaixaEstoqueJdbc extends JdbcSuporte implements BaixaEstoque {
     }
 
     /**
-     * Tira o volume do barril na torneira; quando ele acaba, encerra (ESGOTADO) e coloca o próximo cheio na torneira,
-     * que recebe o resto. Sem barril nenhum, só o saldo do produto baixa (o antigo fazia igual).
+     * Soma o volume vendido no barril da torneira. Ele NÃO sai da torneira sozinho: na vida real o barril seca antes da
+     * soma dos copos chegar ao volume (espuma, limpeza), então quem troca registra a troca e o sistema fecha as contas.
+     * Sem barril na torneira, abre o próximo da fila; sem nenhum, só o saldo do produto baixa.
      */
     private void tirarDosBarris(UUID barId, UUID choppId, BigDecimal volume) {
-        BigDecimal resto = volume;
-        for (int guarda = 0; resto.signum() > 0 && guarda < 50; guarda++) {
+        for (int tentativa = 0; tentativa < 3; tentativa++) {
             Barril b = torneira(choppId);
             if (b == null) b = abrirProximo(choppId);
             if (b == null) return;
-            BigDecimal tirar = resto.min(b.disponivel());
-            boolean ultimoGole = b.disponivel().compareTo(resto) <= 0;
-            // o último barril da fila absorve o excedente (arredondamento das doses); o encerramento acerta a diferença
-            if (ultimoGole && !existeCheio(choppId)) tirar = resto;
-            executar("update estoque.barril set vendido_ml = vendido_ml + :v, updated_at = now(), version = version + 1 where id = :id",
-                    p("id", b.id()).e("v", tirar));
-            resto = resto.subtract(tirar);
-            if (ultimoGole && existeCheio(choppId)) {
-                executar("""
-                        update estoque.barril set situacao = 'ESGOTADO', esgotado_em = now(), updated_at = now(), version = version + 1
-                         where id = :id
-                        """, p("id", b.id()));
-                abrirProximo(choppId);
-            }
+            // a troca pode ter fechado o barril entre a leitura e o update: aí tenta de novo com o novo da torneira
+            int n = executar("""
+                    update estoque.barril set vendido_ml = vendido_ml + :v, updated_at = now(), version = version + 1
+                     where id = :id and situacao = 'NA_TORNEIRA'
+                    """, p("id", b.id()).e("v", volume));
+            if (n == 1) return;
         }
     }
 
@@ -135,14 +124,15 @@ class BaixaEstoqueJdbc extends JdbcSuporte implements BaixaEstoque {
                 .orElse(null);
     }
 
-    private boolean existeCheio(UUID choppId) {
-        return existe("select count(*) from estoque.barril where produto_id = :p and situacao = 'CHEIO'", p("p", choppId));
-    }
-
     private Barril abrirProximo(UUID choppId) {
         return um("""
-                update estoque.barril set situacao = 'NA_TORNEIRA', aberto_em = now(), updated_at = now(), version = version + 1
-                 where id = (select id from estoque.barril where produto_id = :p and situacao = 'CHEIO' order by numero, created_at limit 1)
+                update estoque.barril
+                   set situacao = 'NA_TORNEIRA', aberto_em = coalesce(aberto_em, now()), motivo_fim = null, trocado_em = null,
+                       encerrado_por = null, troca_proximo_id = null, troca_proximo_era = null, troca_proximo_vendido_ml = null,
+                       troca_movido_ml = null, updated_at = now(), version = version + 1
+                 where id = (select id from estoque.barril where produto_id = :p and situacao in ('RESERVA', 'CHEIO')
+                              order by case situacao when 'RESERVA' then 0 else 1 end, numero, created_at limit 1)
+                   and not exists (select 1 from estoque.barril where produto_id = :p and situacao = 'NA_TORNEIRA')
                 returning id, volume_ml, vendido_ml
                 """, p("p", choppId), (rs, i) -> new Barril(uuid(rs, "id"), rs.getBigDecimal("volume_ml"), rs.getBigDecimal("vendido_ml")))
                 .orElse(null);

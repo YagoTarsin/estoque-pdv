@@ -61,23 +61,33 @@ public final class RegrasEstoque {
     }
 
     public static void validarChopp(ChoppForm f, boolean novo) {
-        Validador v = new Validador().texto("nome", f.nome(), 60, "Informe a marca.");
-        if (f.custoBarril() != null && f.custoBarril().signum() < 0) v.erro("custoBarril", "Custo não pode ser negativo.");
-        if (novo) {
-            List<DoseForm> doses = f.doses() == null ? List.of() : f.doses();
-            for (DoseForm d : doses) {
-                if (d.ml() == null || d.ml().signum() <= 0 || d.precoVenda() == null || d.precoVenda().signum() < 0)
-                    v.erro("doses", "Cada tamanho precisa de ml e preço.");
+        Validador v = new Validador().texto("nome", f.nome(), 60, "Informe o nome do chopp.");
+        if (f.perdaPct() != null && (f.perdaPct().signum() < 0 || f.perdaPct().compareTo(BigDecimal.valueOf(50)) > 0))
+            v.erro("perdaPct", "Entre 0% e 50%.");
+        if (f.barrilVolumeMl() == null || f.barrilVolumeMl().signum() <= 0) v.erro("barrilVolumeMl", "Informe o volume do barril.");
+        if (f.barrilCusto() == null || f.barrilCusto().signum() < 0) v.erro("barrilCusto", "Informe quanto custa o barril.");
+        if (f.taraKg() != null && f.taraKg().signum() < 0) v.erro("taraKg", "O peso não pode ser negativo.");
+        if (f.estoqueMinimo() != null && f.estoqueMinimo().signum() < 0) v.erro("estoqueMinimo", "Não pode ser negativo.");
+        List<DoseForm> doses = f.doses() == null ? List.of() : f.doses();
+        for (DoseForm d : doses) {
+            if (d.ml() == null || d.ml().signum() <= 0 || d.precoVenda() == null || d.precoVenda().signum() < 0) {
+                v.erro("doses", "Cada copo precisa do tamanho em ml e do preço.");
+                break;
             }
-            if (f.barril() != null) validarBarril(f.barril(), v);
         }
+        if (doses.stream().map(d -> d.ml() == null ? null : d.ml().stripTrailingZeros()).filter(java.util.Objects::nonNull).distinct().count()
+                < doses.stream().filter(d -> d.ml() != null).count())
+            v.erro("doses", "Há dois copos com o mesmo tamanho.");
+        if (novo && f.barrisIniciais() != null && (f.barrisIniciais() < 0 || f.barrisIniciais() > 20))
+            v.erro("barrisIniciais", "Entre 0 e 20 barris.");
         v.lancar();
     }
 
     public static void validarBarril(BarrilForm b, Validador v) {
-        v.obrigatorio("numero", b.numero(), "Informe o número do barril.")
-                .positivo("volumeMl", b.volumeMl(), "Informe o volume em ml.")
-                .naoNegativo("custo", b.custo(), "Informe o custo do barril.");
+        if (b.quantidade() != null && (b.quantidade() < 1 || b.quantidade() > 20)) v.erro("quantidade", "De 1 a 20 barris por vez.");
+        if (b.numero() != null && b.numero() < 1) v.erro("numero", "Número inválido.");
+        if (b.volumeMl() != null && b.volumeMl().signum() <= 0) v.erro("volumeMl", "Informe o volume do barril.");
+        if (b.custo() != null && b.custo().signum() < 0) v.erro("custo", "O custo não pode ser negativo.");
     }
 
     /** Preço médio ponderado: (saldo x custo atual + entrada x custo da entrada) / (saldo + entrada). */

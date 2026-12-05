@@ -78,7 +78,7 @@ public class ProdutoServico {
     @Transactional
     public ProdutoDetalhe atualizar(UUID bar, UUID id, ProdutoForm f) {
         Produto atual = buscar(bar, id);
-        if ("CHOPP".equals(atual.tipo())) throw new NegocioException("Chopp é editado em Configurações → Gerenciar chopp.");
+        if ("CHOPP".equals(atual.tipo())) throw new NegocioException("Chopp é editado em Estoque → Chopp.");
         if (!atual.tipo().equals(f.tipo())) throw ValidacaoException.campo("tipo", "O tipo de um produto não pode ser trocado.");
         if (f.version() == null) throw ValidacaoException.campo("version", "Versão obrigatória.");
         RegrasEstoque.validarProduto(f, false);
@@ -105,7 +105,7 @@ public class ProdutoServico {
     @Transactional
     public void excluir(UUID bar, UUID id) {
         Produto p = buscar(bar, id);
-        if ("CHOPP".equals(p.tipo())) throw new NegocioException("Chopp é excluído em Configurações → Gerenciar chopp.");
+        if ("CHOPP".equals(p.tipo())) throw new NegocioException("Chopp é excluído em Estoque → Chopp.");
         List<String> usos = repo.usos(bar, id);
         if (!usos.isEmpty()) throw new ConflitoNegocioException("O produto é usado em: " + String.join(", ", usos) + ".");
         repo.excluirProduto(bar, id);
@@ -116,7 +116,7 @@ public class ProdutoServico {
     public Produto entrada(UUID bar, UUID id, EntradaForm f, String usuario) {
         Produto p = buscar(bar, id);
         if ("COMPOSTO".equals(p.tipo())) throw new NegocioException("Produto com ficha técnica não tem estoque próprio: dê entrada nos insumos.");
-        if ("CHOPP".equals(p.tipo())) throw new NegocioException("Chopp entra por barril: Configurações → Gerenciar chopp.");
+        if ("CHOPP".equals(p.tipo())) throw new NegocioException("Chopp entra por barril: Estoque → Chopp.");
         new Validador().positivo("quantidade", f.quantidade(), "Informe a quantidade.").lancar();
         if (f.custoUnitario() != null && f.custoUnitario().signum() < 0) throw ValidacaoException.campo("custoUnitario", "Não pode ser negativo.");
         BigDecimal novoCusto = f.custoUnitario() == null ? null

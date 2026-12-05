@@ -1,6 +1,7 @@
 package br.com.masmorra.estoque.application.port.out;
 
 import br.com.masmorra.estoque.domain.model.Estoque.Barril;
+import br.com.masmorra.estoque.domain.model.Estoque.BarrilFechado;
 import br.com.masmorra.estoque.domain.model.Estoque.Categoria;
 import br.com.masmorra.estoque.domain.model.Estoque.Chopp;
 import br.com.masmorra.estoque.domain.model.Estoque.Combo;
@@ -9,6 +10,7 @@ import br.com.masmorra.estoque.domain.model.Estoque.ItemFichaForm;
 import br.com.masmorra.estoque.domain.model.Estoque.Movimento;
 import br.com.masmorra.estoque.domain.model.Estoque.Produto;
 import br.com.masmorra.estoque.domain.model.Estoque.TipoPerda;
+import br.com.masmorra.estoque.domain.model.Estoque.TrocaRegistrada;
 
 import java.math.BigDecimal;
 import java.util.Collection;
@@ -70,7 +72,7 @@ public interface EstoqueRepositorio {
     /** Edição de um tamanho de chopp (produto COMPOSTO cuja ficha é só o chopp). */
     void atualizarDose(UUID bar, UUID doseId, String nome, UUID categoriaId, BigDecimal precoVenda);
 
-    /** Custo por ml do chopp informado à mão (custo do barril / 50 L), como no app antigo. */
+    /** Custo por ml do chopp quando não há estoque (custo do barril padrão / volume).*/
     void definirCustoMl(UUID bar, UUID choppId, BigDecimal custoMl);
 
     /** Onde o produto é usado (fichas técnicas e combos ativos), para impedir a exclusão. */
@@ -113,21 +115,70 @@ public interface EstoqueRepositorio {
 
     Optional<Chopp> chopp(UUID bar, UUID id);
 
-    List<Barril> barris(UUID choppId);
+    void gravarConfigChopp(UUID bar, UUID id, BigDecimal perdaPct, BigDecimal barrilMl, BigDecimal barrilCusto, BigDecimal taraKg);
 
-    Optional<Barril> barril(UUID bar, UUID id, UUID[] choppId);
+    /** Trava a linha do chopp até o fim da transação (troca e venda não se cruzam). */
+    void travarChopp(UUID bar, UUID id);
 
-    boolean temTorneira(UUID choppId);
+    /** Barril ativo (não ESGOTADO) do chopp. */
+    Optional<Barril> barrilAtivo(UUID choppId, UUID barrilId);
+
+    /** Barril ativo de qualquer chopp do bar; devolve também o id do chopp em {@code choppId[0]}. */
+    Optional<Barril> barrilDoBar(UUID bar, UUID barrilId, UUID[] choppId);
+
+    Optional<Barril> torneira(UUID choppId);
+
+    /** Próximo da fila: primeiro os abertos fora da torneira (RESERVA), depois os cheios pelo número. */
+    Optional<Barril> proximoDaFila(UUID choppId);
+
+    /** Próximo número de barril do chopp (contínuo, contando os já trocados). */
+    int proximoNumeroBarril(UUID choppId);
 
     boolean numeroBarrilEmUso(UUID choppId, int numero);
 
     void inserirBarril(UUID bar, UUID id, UUID choppId, int numero, BigDecimal volume, BigDecimal custo, String situacao);
 
-    void encerrarBarril(UUID id);
+    /** Barril cheio lançado por engano: apaga (o estoque é acertado por quem chama). */
+    void apagarBarril(UUID id);
 
-    /** Abre o próximo barril cheio da fila (menor número). */
-    void abrirProximoBarril(UUID choppId);
+    void somarVendido(UUID barrilId, BigDecimal deltaMl);
 
-    /** Menor dose (ml e preço) do chopp: base da receita potencial do resíduo. */
-    Optional<BigDecimal[]> menorDose(UUID choppId);
+    /** Consumo líquido do chopp (vendas e contas menos devoluções) registrado depois de {@code desde}. */
+    BigDecimal consumoDepois(UUID choppId, java.time.Instant desde);
+
+    void fecharBarril(UUID id, String motivo, String observacao, java.time.Instant trocadoEm, BigDecimal perdaPct,
+                      BigDecimal desperdicio, BigDecimal normal, BigDecimal excesso, BigDecimal custoDesperdicio, String usuario,
+                      UUID proximoId, String proximoEra, BigDecimal proximoVendido, BigDecimal movido);
+
+    /** Tirou da torneira com chopp dentro: vai para a reserva. */
+    void retirarBarril(UUID id, java.time.Instant trocadoEm, String usuario, UUID proximoId, String proximoEra, BigDecimal proximoVendido,
+                       BigDecimal movido);
+
+    /** Põe na torneira (de CHEIO ou RESERVA), limpando o registro da retirada. */
+    void colocarNaTorneira(UUID id, java.time.Instant quando);
+
+    Optional<TrocaRegistrada> ultimaTroca(UUID choppId);
+
+    /** Desfaz o fechamento/retirada: volta para a torneira como estava. */
+    void reabrirBarril(UUID id);
+
+    /** Volta o barril que tinha entrado na troca para a fila (CHEIO, sem abertura) ou para a reserva. */
+    void voltarParaFila(UUID id, String situacao);
+
+    /** Quantidades (ml) das perdas geradas pela troca do barril. */
+    List<BigDecimal> perdasDoBarril(UUID barrilId);
+
+    void apagarPerdasDoBarril(UUID barrilId);
+
+    void inserirMedicao(UUID bar, UUID id, UUID barrilId, BigDecimal restante, BigDecimal vendido, BigDecimal pesoKg, String usuario);
+
+    void marcarCasco(UUID bar, UUID barrilId, boolean devolvido);
+
+    /** Barris trocados (ESGOTADO) no período, do mais recente; {@code choppId} vazio = todos. */
+    List<BarrilFechado> historicoChopp(UUID bar, java.time.Instant de, java.time.Instant ate, UUID choppId);
+
+    int cascosPendentes(UUID bar);
+
+    /** Preço médio por ml dos copos (referência da receita perdida). */
+    Optional<BigDecimal> precoMlReferencia(UUID choppId);
 }
