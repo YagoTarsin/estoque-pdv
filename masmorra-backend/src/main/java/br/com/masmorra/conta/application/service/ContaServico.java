@@ -198,7 +198,12 @@ public class ContaServico {
         return new Dados(Validador.limpo(f.clienteNome()), Validador.limpo(f.telefone()), cpf);
     }
 
+    /**
+     * Toda alteração passa por aqui: trava a conta primeiro. Dois terminais mexendo na mesma conta (lançar enquanto outro
+     * fecha, remover o mesmo item duas vezes, dois "−1" juntos) esperam um pelo outro e leem a conta já atualizada.
+     */
     private Detalhe aberta(UUID bar, UUID id) {
+        repo.bloquear(bar, id);
         Detalhe c = detalhe(bar, id);
         if (!"ABERTA".equals(c.situacao())) throw new NegocioException("Esta conta já foi encerrada.");
         return c;

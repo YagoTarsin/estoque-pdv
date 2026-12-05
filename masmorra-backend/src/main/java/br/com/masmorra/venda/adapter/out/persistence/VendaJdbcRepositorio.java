@@ -151,11 +151,11 @@ class VendaJdbcRepositorio extends JdbcSuporte implements VendaRepositorio {
     }
 
     @Override
-    public void cancelar(UUID bar, UUID id, String usuario, String motivo) {
-        executar("""
+    public boolean cancelar(UUID bar, UUID id, String usuario, String motivo) {
+        return executar("""
                 update venda.venda set situacao = 'CANCELADA', cancelada_em = now(), cancelada_por = :u, motivo_cancelamento = :m,
                        updated_at = now(), updated_by = :quem, version = version + 1
                  where id = :id and bar_id = :bar and situacao = 'CONCLUIDA'
-                """, p("id", id).e("bar", bar).e("u", usuario).e("m", motivo).e("quem", usuarioId()));
+                """, p("id", id).e("bar", bar).e("u", usuario).e("m", motivo).e("quem", usuarioId())) == 1;
     }
 }

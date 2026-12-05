@@ -87,6 +87,8 @@ watch(modo, async (m) => {
 
 function usarValor(v: number) {
   recebido.value = paraCampo(v)
+  // devolve o foco ao campo: Enter confirma a venda (com o foco no botão da nota, Enter só clicaria a nota de novo)
+  if (!ehCelular()) campoRecebido.value?.focus()
 }
 
 async function abrirEditorDesconto() {

@@ -1,5 +1,7 @@
 package br.com.masmorra.venda.domain.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import br.com.masmorra.shared.domain.venda.Pagamentos;
 
 import java.math.BigDecimal;
@@ -54,6 +56,8 @@ public final class Venda {
     public record Detalhe(UUID id, long numero, String origem, Instant realizadaEm, BigDecimal subtotal, BigDecimal desconto,
                           BigDecimal total, String situacao, String usuario, String terminal, String motivoCancelamento,
                           List<ItemVendido> itens, List<PagamentoVenda> pagamentos) {
+        /** Soma dos trocos (só dinheiro). Vai no JSON: o PDV mostra o troco depois de confirmar a venda. */
+        @JsonProperty("troco")
         public BigDecimal troco() {
             return pagamentos.stream().map(PagamentoVenda::troco).filter(t -> t != null).reduce(BigDecimal.ZERO, BigDecimal::add);
         }

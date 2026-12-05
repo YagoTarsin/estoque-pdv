@@ -118,17 +118,20 @@ public class VendaServico {
         return repo.doTurno(bar, turnoId);
     }
 
-    /** Cancela e devolve o estoque (insumos da ficha; chopp volta ao barril na torneira). */
+    /** Cancela e devolve o estoque (insumos da ficha; chopp volta ao barril na torneira), uma vez só mesmo com dois pedidos juntos. */
     @Transactional
     public Detalhe cancelar(UUID bar, UUID id, CancelamentoForm f, String usuario) {
         Detalhe v = detalhe(bar, id);
         if ("CANCELADA".equals(v.situacao())) throw new NegocioException("Esta venda já foi cancelada.");
         new Validador().texto("motivo", f == null ? null : f.motivo(), 200, null).lancar();
+        // marca primeiro (update condicional): dois cancelamentos ao mesmo tempo não devolvem o estoque duas vezes
+        if (!repo.cancelar(bar, id, usuario, f == null ? null : Validador.limpo(f.motivo()))) {
+            throw new NegocioException("Esta venda já foi cancelada.");
+        }
         for (ItemVendido i : v.itens()) {
             estoque.devolver(bar, new BaixaEstoque.Item(i.tipo(), i.produtoId(), i.comboId(), i.quantidade(), BaixaEstoque.ids(i.adicionais())),
                     new BaixaEstoque.Origem("CANCELAMENTO", id, usuario));
         }
-        repo.cancelar(bar, id, usuario, f == null ? null : Validador.limpo(f.motivo()));
         return detalhe(bar, id);
     }
 

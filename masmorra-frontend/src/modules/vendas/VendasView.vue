@@ -13,7 +13,7 @@ import VendaConcluida from '@/components/pdv/VendaConcluida.vue'
 import { useCelular } from '@/composables/useCelular'
 import { usePermissao } from '@/composables/usePermissao'
 import { useTutorial } from '@/composables/useTutorial'
-import { partesNome, chaveBase, chaveItem, paraPedido, quantidadesPorItem, ultimaLinha, vendasApi, type Catalogo, type ItemCatalogo, type Metodo, type PagamentoEntrada, type VendaDetalhe } from '@/services/vendas/vendas'
+import { partesNome, trocoDaVenda, chaveBase, chaveItem, paraPedido, quantidadesPorItem, ultimaLinha, vendasApi, type Catalogo, type ItemCatalogo, type Metodo, type PagamentoEntrada, type VendaDetalhe } from '@/services/vendas/vendas'
 import { useAvisoStore } from '@/stores/aviso'
 import { useCaixaStore } from '@/stores/caixa'
 import { moeda } from '@/utils/formatacao'
@@ -129,7 +129,10 @@ async function confirmar(dados: { desconto: number; pagamentos: PagamentoEntrada
     buscaAberta.value = false
     // no celular a confirmação é uma tela própria, com o troco grande; no computador basta o aviso
     if (celular.value) vendaConcluida.value = venda
-    else aviso.sucesso(`Venda registrada — ${moeda(venda.total)}${venda.troco > 0 ? ` · troco ${moeda(venda.troco)}` : ''}`)
+    else {
+      const troco = trocoDaVenda(venda)
+      aviso.sucesso(`Venda registrada — ${moeda(venda.total)}${troco > 0 ? ` · troco ${moeda(troco)}` : ''}`)
+    }
     void carregar()
     void caixa.recarregar()
   } catch (e) {

@@ -23,5 +23,6 @@ public interface VendaRepositorio {
 
     List<Resumo> doTurno(UUID bar, UUID turnoId);
 
-    void cancelar(UUID bar, UUID id, String usuario, String motivo);
+    /** Cancela só se ainda estiver concluída; false = outro terminal cancelou antes (não devolver o estoque de novo). */
+    boolean cancelar(UUID bar, UUID id, String usuario, String motivo);
 }

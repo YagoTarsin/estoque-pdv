@@ -16,6 +16,9 @@ public interface ContaRepositorio {
 
     Optional<Detalhe> detalhe(UUID bar, UUID id);
 
+    /** Trava a conta até o fim da transação (select ... for update): lançar, alterar, remover e fechar passam um de cada vez. */
+    boolean bloquear(UUID bar, UUID id);
+
     void inserir(UUID bar, UUID id, String nome, String telefone, String cpf, String abertaPor);
 
     void atualizar(UUID bar, UUID id, String nome, String telefone, String cpf, long version);

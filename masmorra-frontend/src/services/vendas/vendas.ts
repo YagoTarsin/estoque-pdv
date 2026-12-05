@@ -15,11 +15,17 @@ export interface PagamentoEntrada { metodo: Metodo; tipoCartao?: TipoCartao | nu
 export interface ItemPedido { tipo: 'PRODUTO' | 'COMBO'; produtoId?: string | null; comboId?: string | null; quantidade: number; adicionais?: string[] }
 export interface VendaDetalhe {
   id: string; numero: number; origem: string; realizadaEm: string; subtotal: number; desconto: number; total: number; situacao: 'CONCLUIDA' | 'CANCELADA'
-  usuario: string; terminal: string | null; motivoCancelamento: string | null; troco: number
+  usuario: string; terminal: string | null; motivoCancelamento: string | null; troco?: number | null
   itens: { tipo: string; nome: string; quantidade: number; precoUnitario: number; subtotal: number }[]
   pagamentos: { metodo: Metodo; tipoCartao: TipoCartao | null; valor: number; valorRecebido: number | null; troco: number | null }[]
 }
 export interface VendaResumo { id: string; numero: number; realizadaEm: string; origem: string; total: number; desconto: number; metodos: string | null; itens: string | null; situacao: 'CONCLUIDA' | 'CANCELADA'; usuario: string }
+
+/** Troco da venda: o total que vem da API ou, se não vier, a soma dos trocos dos pagamentos em dinheiro. */
+export function trocoDaVenda(v: Pick<VendaDetalhe, 'troco' | 'pagamentos'>): number {
+  if (typeof v.troco === 'number') return v.troco
+  return Math.round(v.pagamentos.reduce((s, p) => s + (p.troco ?? 0), 0) * 100) / 100
+}
 
 export const vendasApi = {
   catalogo: () => http.get<Catalogo>('/pdv/catalogo').then((r) => r.data),

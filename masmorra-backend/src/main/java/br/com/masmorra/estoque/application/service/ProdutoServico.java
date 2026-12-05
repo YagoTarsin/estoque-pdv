@@ -159,6 +159,7 @@ public class ProdutoServico {
             if (i.contado().signum() < 0) throw ValidacaoException.campo("itens", "Quantidade contada não pode ser negativa.");
             return new Linha(buscar(bar, i.produtoId()), i.contado());
         }).toList();
+        if (linhas.isEmpty()) throw new NegocioException("Nenhum item contado.");
         repo.inserirContagem(bar, contagemId, 0, 0, 0, BigDecimal.ZERO, usuario);
         for (Linha l : linhas) {
             Produto p = l.produto();

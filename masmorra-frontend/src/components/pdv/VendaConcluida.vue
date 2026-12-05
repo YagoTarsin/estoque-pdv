@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
-import { NOMES_METODO, type VendaDetalhe } from '@/services/vendas/vendas'
+import { NOMES_METODO, trocoDaVenda, type VendaDetalhe } from '@/services/vendas/vendas'
 import { prenderVoltar } from '@/utils/voltar'
 import { moeda } from '@/utils/formatacao'
 
@@ -12,6 +12,7 @@ const props = withDefaults(defineProps<{ venda: VendaDetalhe; titulo?: string; r
 })
 const emit = defineEmits<{ nova: []; ultimas: [] }>()
 
+const troco = computed(() => trocoDaVenda(props.venda))
 const quantidade = computed(() => props.venda.itens.reduce((s, i) => s + i.quantidade, 0))
 const metodos = computed(() => [...new Set(props.venda.pagamentos.map((p) => NOMES_METODO[p.metodo] ?? p.metodo))].join(' + '))
 const recebidoDinheiro = computed(() => props.venda.pagamentos.filter((p) => p.metodo === 'DINHEIRO').reduce((s, p) => s + (p.valorRecebido ?? p.valor), 0))
@@ -33,9 +34,9 @@ onBeforeUnmount(() => soltar?.())
           <span>Nº {{ venda.numero }} · {{ quantidade }} {{ quantidade === 1 ? 'item' : 'itens' }} · {{ metodos }}</span>
         </div>
 
-        <div v-if="venda.troco > 0" class="destaque">
+        <div v-if="troco > 0" class="destaque">
           <span>Troco para o cliente</span>
-          <strong>{{ moeda(venda.troco) }}</strong>
+          <strong>{{ moeda(troco) }}</strong>
         </div>
         <div v-else class="destaque neutro">
           <span>Total pago</span>

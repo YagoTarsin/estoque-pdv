@@ -53,6 +53,12 @@ class ContaJdbcRepositorio extends JdbcSuporte implements ContaRepositorio {
             """;
 
     @Override
+    public boolean bloquear(UUID bar, UUID id) {
+        return um("select id from conta.conta where id = :id and bar_id = :bar and deleted_at is null for update",
+                p("id", id).e("bar", bar), (rs, i) -> uuid(rs, "id")).isPresent();
+    }
+
+    @Override
     public Optional<Detalhe> detalhe(UUID bar, UUID id) {
         return um("""
                 select id, numero, cliente_nome, telefone, cpf, situacao, aberta_em, aberta_por, venda_id, version
