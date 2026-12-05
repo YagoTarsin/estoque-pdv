@@ -1,0 +1,76 @@
+# Ambiente LOCAL completo (os 3 repositórios lado a lado na mesma pasta):
+#   masmorra-schema, masmorra-backend (este), masmorra-frontend
+#
+#   docker compose -f docker-compose.dev.yml up -d --build
+#   painel: http://localhost:8082   API: http://localhost:8085/api   (admin / masmorra)
+#
+# Só o banco (para rodar o backend pela IDE):
+#   docker compose -f docker-compose.dev.yml up -d postgres migrate
+#
+# Portas trocáveis por variável: PORTA_DB (5433), PORTA_API (8085), PORTA_PAINEL (8082).
+# A 5433, a 8085 e a 8082 não brigam com o Sereno (5432 / 8080 / 8081). Senhas daqui são APENAS de desenvolvimento.
+name: masmorra
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: masmorra-db
+    environment:
+      POSTGRES_DB: masmorra
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      TZ: America/Sao_Paulo
+    ports:
+      - "${PORTA_DB:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d masmorra"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # O schema é aplicado pelo repositório masmorra-schema (Flyway CLI), nunca pela aplicação. Em dev inclui o seed.
+  migrate:
+    image: flyway/flyway:11
+    command: -url=jdbc:postgresql://postgres:5432/masmorra -user=postgres -password=${DB_PASSWORD:-postgres} -locations=filesystem:/flyway/sql,filesystem:/flyway/dev migrate
+    volumes:
+      - ../masmorra-schema/migrations:/flyway/sql:ro
+      - ../masmorra-schema/dev:/flyway/dev:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    build: .
+    container_name: masmorra-backend
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      PORT: 8080
+      DB_URL: jdbc:postgresql://postgres:5432/masmorra
+      DB_USER: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      # localhost + endereços de rede local (celular abrindo http://IP-do-PC:8082 no mesmo Wi-Fi)
+      CORS_ORIGENS: http://localhost:${PORTA_PAINEL:-8082},http://localhost:5173,http://192.168.*,http://10.*,http://172.*
+    ports:
+      - "${PORTA_API:-8085}:8080"
+    volumes:
+      # fotos dos produtos e logotipo sobrevivem a rebuild do container
+      - arquivos:/app/dados/arquivos
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build: ../masmorra-frontend
+    container_name: masmorra-painel
+    environment:
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "${PORTA_PAINEL:-8082}:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  arquivos:

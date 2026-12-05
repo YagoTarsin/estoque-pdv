@@ -1,0 +1,56 @@
+/*
+ * Tokens que não mudam com o tema (as camadas de fundo, texto e destaque ficam em temas.css).
+ * Regra: nenhuma cor solta nos componentes; use var(--cor-...).
+ */
+:root {
+  --fonte: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+
+  /* semânticas (as mesmas do sistema antigo) */
+  --cor-sucesso: #3fb27f;
+  --cor-sucesso-claro: #66bb6a;
+  --cor-perigo: #ff6b6b;
+  --cor-info: #2196f3;
+  --cor-alerta: #ff9800;
+  --cor-pix: #ab47bc;
+  --cor-consumo: #5b9bd5;
+  --cor-sombra: rgba(0, 0, 0, 0.45);
+
+  /* gráficos (Finanças): categóricas em ordem fixa, validadas para daltonismo sobre o painel escuro */
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
+
+  --raio-botao: 4px;
+  --raio-card: 8px;
+  --raio-pill: 999px;
+  /* visual novo (Caixa, Estoque, trilho): cantos mais suaves */
+  --raio-m: 12px;
+  --raio-l: 16px;
+  --largura-trilho: 76px;
+  /* altura da barra de navegação inferior no celular (trilho deitado) */
+  --altura-barra-celular: 64px;
+
+  --largura-lateral: 220px;
+  --largura-carrinho: 380px;
+
+  --transicao: 150ms ease;
+}
+
+/* temas claros: as cores semânticas escurecem para continuar legíveis sobre fundo claro */
+[data-tema='areia'],
+[data-tema='nanquim'],
+[data-tema='lavanda'],
+[data-tema='spritz'],
+[data-tema='garrafa'] {
+  --cor-sucesso: #2e7d32;
+  --cor-sucesso-claro: #388e3c;
+  --cor-perigo: #c62828;
+  --cor-info: #1565c0;
+  --cor-alerta: #e65100;
+  --cor-pix: #7b1fa2;
+  --cor-consumo: #2f6ea8;
+  --cor-sombra: rgba(0, 0, 0, 0.15);
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+}

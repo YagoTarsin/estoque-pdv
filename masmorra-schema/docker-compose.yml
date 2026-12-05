@@ -1,0 +1,28 @@
+# Banco local + migração. Uso: docker compose up migrate   (dev, com dados de exemplo: docker compose --profile dev up migrate-dev)
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: masmorra-db
+    environment:
+      POSTGRES_DB: masmorra
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports: ["${PORTA_DB:-5433}:5432"]
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d masmorra"]
+      interval: 3s
+      retries: 20
+  migrate:
+    image: flyway/flyway:11
+    depends_on: { db: { condition: service_healthy } }
+    command: -url=jdbc:postgresql://db:5432/masmorra -user=postgres -password=postgres -locations=filesystem:/flyway/sql migrate
+    volumes: ["./migrations:/flyway/sql:ro"]
+  migrate-dev:
+    profiles: [dev]
+    image: flyway/flyway:11
+    depends_on: { db: { condition: service_healthy } }
+    command: -url=jdbc:postgresql://db:5432/masmorra -user=postgres -password=postgres -locations=filesystem:/flyway/sql,filesystem:/flyway/dev migrate
+    volumes: ["./migrations:/flyway/sql:ro", "./dev:/flyway/dev:ro"]
+volumes:
+  dbdata:

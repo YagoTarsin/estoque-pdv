@@ -1,0 +1,29 @@
+# Nunca versionar (regras do projeto)
+.env
+.env.*
+!.env.exemplo
+apk/
+dist/
+cache_img/
+masmorra.db
+*.dump
+producao*.sql
+
+# Build e dependências
+node_modules/
+build/
+.gradle/
+/out/
+test-results/
+playwright-report/
+
+# IDE e sistema
+.idea/
+*.iml
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
+
+# Agente de impressão: o arquivo real tem o token do terminal
+agente.properties

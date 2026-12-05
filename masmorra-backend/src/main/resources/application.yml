@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: masmorra
+  profiles:
+    default: dev
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/masmorra}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jackson:
+    default-property-inclusion: always
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+server:
+  # 8085: a 8080 é da API do Sereno (os dois rodam juntos na máquina de desenvolvimento)
+  port: ${PORT:8085}
+  servlet:
+    context-path: /api
+
+app:
+  # fotos de produtos/combos (local por enquanto; em container fica no volume /dados)
+  arquivos:
+    pasta: ${ARQUIVOS_PASTA:./dados/arquivos}
+  acesso:
+    limite-tentativas: 5
+    bloqueio-minutos: 15
+  cors:
+    origens: ${CORS_ORIGENS:http://localhost:5173}
+  jwt:
+    issuer: masmorra
+    # turno de bar: o access token dura pouco, o refresh mantém o terminal logado a noite toda
+    access-ttl: 15m
+    refresh-ttl: 30d
+    # Em produção, injete as chaves PEM (PKCS8 / X509) por variável de ambiente.
+    private-key-pem: ${JWT_PRIVATE_KEY_PEM:}
+    public-key-pem: ${JWT_PUBLIC_KEY_PEM:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

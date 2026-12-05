@@ -1,0 +1,16 @@
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+
+    # API: o backend (BACKEND_URL) já tem o context-path /api
+    location /api/ {
+        proxy_pass ${BACKEND_URL}/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # SPA: toda rota do Vue cai no index.html
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

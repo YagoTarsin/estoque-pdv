@@ -1,0 +1,347 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--fonte);
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* ── botões (caixa alta e negrito, como no app antigo) ─────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-botao);
+  background: var(--cor-painel-2);
+  color: var(--cor-texto);
+  font-weight: 700;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background var(--transicao), border-color var(--transicao), color var(--transicao);
+}
+.btn:hover:not(:disabled) {
+  border-color: var(--cor-texto-apagado);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-primario {
+  background: var(--cor-destaque);
+  border-color: var(--cor-destaque);
+  color: var(--cor-destaque-texto);
+}
+.btn-primario:hover:not(:disabled) {
+  background: var(--cor-destaque-hover);
+  border-color: var(--cor-destaque-hover);
+}
+.btn-primario:active:not(:disabled) {
+  background: var(--cor-destaque-pressionado);
+}
+.btn-perigo {
+  background: var(--cor-perigo-acao);
+  border-color: var(--cor-perigo-acao);
+  color: var(--cor-perigo-acao-texto);
+}
+.btn-perigo:hover:not(:disabled) {
+  background: var(--cor-perigo-acao-hover);
+}
+.btn-texto {
+  background: transparent;
+  border-color: transparent;
+  color: var(--cor-texto-apagado);
+}
+.btn-texto:hover:not(:disabled) {
+  color: var(--cor-texto);
+  border-color: transparent;
+}
+.btn-grande {
+  min-height: 56px;
+  font-size: 16px;
+}
+.btn-bloco {
+  width: 100%;
+}
+
+/* ── campos ─────────────────────────────────────────────────────────────── */
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.campo-rotulo {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--cor-texto-apagado);
+}
+.entrada {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-botao);
+  background: var(--cor-painel-2);
+  color: var(--cor-texto);
+  outline: none;
+  transition: border-color var(--transicao);
+}
+.entrada:focus {
+  border-color: var(--cor-destaque);
+}
+.entrada[aria-invalid='true'] {
+  border-color: var(--cor-perigo);
+}
+.campo-erro {
+  min-height: 16px;
+  font-size: 12px;
+  color: var(--cor-perigo);
+}
+select.entrada {
+  cursor: pointer;
+}
+
+/* ── utilitários ────────────────────────────────────────────────────────── */
+.titulo-tela {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.subtitulo-tela {
+  margin: 4px 0 0;
+  color: var(--cor-texto-apagado);
+}
+.card {
+  background: var(--cor-painel);
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-card);
+}
+.apagado {
+  color: var(--cor-texto-apagado);
+}
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tabela th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--cor-texto-apagado);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--cor-linha);
+}
+.tabela td {
+  padding: 12px;
+  border-bottom: 1px solid var(--cor-linha);
+}
+.tabela tbody tr {
+  cursor: pointer;
+  transition: background var(--transicao);
+}
+.tabela tbody tr:hover {
+  background: var(--cor-painel-2);
+}
+.etiqueta {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--raio-pill);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: var(--cor-painel-2);
+  color: var(--cor-texto-apagado);
+}
+.etiqueta-destaque {
+  background: var(--cor-destaque);
+  color: var(--cor-destaque-texto);
+}
+.etiqueta-alerta {
+  color: var(--cor-alerta);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--cor-linha);
+  border-radius: 4px;
+}
+
+/* ── visual novo: botões e controles sem caixa alta (Caixa, Estoque, trilho) ──── */
+.bt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-m);
+  background: transparent;
+  color: var(--cor-texto);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transicao), border-color var(--transicao), color var(--transicao);
+}
+.bt:hover:not(:disabled) {
+  background: var(--cor-painel-2);
+}
+.bt:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.bt-primario {
+  border-color: var(--cor-destaque);
+  background: var(--cor-destaque);
+  color: var(--cor-destaque-texto);
+  font-weight: 600;
+}
+.bt-primario:hover:not(:disabled) {
+  background: var(--cor-destaque-hover);
+  border-color: var(--cor-destaque-hover);
+}
+.bt-perigo {
+  border-color: var(--cor-perigo);
+  background: var(--cor-perigo);
+  color: #fff;
+  font-weight: 600;
+}
+.bt-perigo:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cor-perigo) 88%, #000);
+}
+/* campo de dinheiro grande (pagamento, sangria, fechamento): "R$ 0,00" */
+.campo-valor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
+  padding: 0 16px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 14px;
+  background: var(--cor-carrinho);
+}
+.campo-valor:focus-within {
+  border-color: var(--cor-texto-apagado);
+}
+.campo-valor > span {
+  font-size: 20px;
+  color: var(--cor-texto-apagado);
+}
+.campo-valor input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.bt-pequeno {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+/* pílula / segmento selecionável: selecionado = cor do texto invertida */
+.escolha {
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-pill);
+  background: transparent;
+  color: var(--cor-texto);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.escolha.ativa {
+  background: var(--cor-texto);
+  border-color: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+.escolha .num {
+  opacity: 0.6;
+  font-weight: 500;
+}
+.campo-busca {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.campo-busca svg {
+  position: absolute;
+  left: 14px;
+  color: var(--cor-texto-apagado);
+  pointer-events: none;
+}
+.campo-busca input {
+  width: 100%;
+  height: 44px;
+  padding: 0 52px 0 42px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-m);
+  background: var(--cor-painel);
+  color: var(--cor-texto);
+  font-size: 14px;
+  outline: none;
+}
+.campo-busca input:focus {
+  border-color: var(--cor-texto-apagado);
+}
+.tecla {
+  position: absolute;
+  right: 12px;
+  padding: 2px 6px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 6px;
+  color: var(--cor-texto-apagado);
+  font-size: 11px;
+}
+.numeros {
+  font-variant-numeric: tabular-nums;
+}

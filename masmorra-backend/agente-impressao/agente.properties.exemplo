@@ -1,0 +1,12 @@
+# Copie para agente.properties e preencha. Um agente por computador com impressora.
+# Endereço da API (no PC do caixa com a stack local: http://localhost:8085/api)
+api=http://localhost:8085/api
+# Token do terminal: Configurações > Configurar impressora > Gerar token (aparece uma vez só).
+# No seed de desenvolvimento o terminal 01 já vem com: dev-terminal-01-masmorra-2026
+token=dev-terminal-01-masmorra-2026
+# As impressoras se escolhem no sistema: Configurações > Configurar impressora (a lista vem deste agente).
+# As linhas abaixo só valem se nada foi escolhido lá (liste os nomes com:  java Agente.java --impressoras)
+impressora.principal=
+impressora.cozinha=
+intervalo.segundos=3
+fonte.tamanho=8

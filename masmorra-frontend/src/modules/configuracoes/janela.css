@@ -1,0 +1,119 @@
+/* Visual das janelas de Configurações, copiado do app desktop (tela_configuracoes.py). */
+.rotulo {
+  margin: 0;
+  color: var(--cor-texto-apagado);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.sub {
+  margin: 0;
+  color: var(--cor-texto-apagado);
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.cabeca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cabeca > :first-child {
+  margin-right: auto;
+}
+/* QListWidget */
+.lista {
+  min-height: 160px;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+  background: color-mix(in srgb, var(--cor-fundo) 55%, var(--cor-painel));
+  border: 1px solid var(--cor-linha);
+  border-radius: 4px;
+}
+.lista li {
+  padding: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--cor-linha) 60%, transparent);
+  cursor: pointer;
+  user-select: none;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.lista li:hover {
+  background: var(--cor-painel-2);
+}
+.lista li.selecionado {
+  background: var(--cor-destaque);
+  color: var(--cor-destaque-texto);
+  font-weight: 700;
+}
+.lista .vazia {
+  cursor: default;
+  color: var(--cor-texto-apagado);
+}
+.lista .vazia:hover {
+  background: none;
+}
+/* QGridLayout rótulo | campo */
+.grade {
+  display: grid;
+  grid-template-columns: minmax(140px, auto) 1fr;
+  gap: 12px 16px;
+  align-items: center;
+}
+.grade > label {
+  color: var(--cor-texto-apagado);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.linha-botoes {
+  display: flex;
+  gap: 8px;
+}
+.linha-botoes > .btn {
+  flex: 1;
+}
+.btn-sec {
+  min-height: 36px;
+  font-size: 11px;
+}
+.btn-largo {
+  width: 100%;
+}
+.a-esquerda {
+  margin-right: auto;
+}
+.coluna {
+  flex: 1 1 auto !important;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-height: 0;
+}
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  cursor: pointer;
+}
+.kpi {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: var(--cor-painel-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  .grade {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .grade > label {
+    margin-top: 8px;
+  }
+}

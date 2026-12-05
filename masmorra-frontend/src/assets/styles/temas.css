@@ -1,0 +1,370 @@
+/* GERADO a partir de masmorra-bar/tema.py (os 15 temas do sistema antigo). O tema vai em <html data-tema="...">. */
+
+/* Grafite: o visual novo (padrão). Grafite neutro, vermelho só na ação principal. */
+:root, [data-tema="grafite"] {
+  color-scheme: dark;
+  --cor-fundo: #0f1012;
+  --cor-lateral: #0b0c0d;
+  --cor-lateral-texto: #eceae6;
+  --cor-lateral-apagado: #8a8d95;
+  --cor-lateral-linha: #1f2024;
+  --cor-carrinho: #141518;
+  --cor-painel: #17181b;
+  --cor-painel-2: #1e1f23;
+  --cor-linha: #26272c;
+  --cor-texto: #eceae6;
+  --cor-texto-apagado: #9b9ea6;
+  --cor-destaque: #cf3a40;
+  --cor-destaque-hover: #dc474d;
+  --cor-destaque-texto: #ffffff;
+  --cor-preco: #eceae6;
+  --cor-perigo-acao: #cf3a40;
+  --cor-perigo-acao-hover: #dc474d;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #b32f35;
+}
+
+[data-tema="brasa"] {
+  color-scheme: dark;
+  --cor-fundo: #0f0f0f;
+  --cor-lateral: #151515;
+  --cor-lateral-texto: #ffffff;
+  --cor-lateral-apagado: #888888;
+  --cor-lateral-linha: #222222;
+  --cor-carrinho: #0a0a0a;
+  --cor-painel: #1a1a1a;
+  --cor-painel-2: #252525;
+  --cor-linha: #2e2e2e;
+  --cor-texto: #ffffff;
+  --cor-texto-apagado: #8a8a8a;
+  --cor-destaque: #b20000;
+  --cor-destaque-hover: #d20000;
+  --cor-destaque-texto: #ffffff;
+  --cor-preco: #d20000;
+  --cor-perigo-acao: #b20000;
+  --cor-perigo-acao-hover: #d20000;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #900000;
+}
+
+[data-tema="letreiro"] {
+  color-scheme: dark;
+  --cor-fundo: #0a0a0b;
+  --cor-lateral: #0f1012;
+  --cor-lateral-texto: #f5f7f7;
+  --cor-lateral-apagado: #8b939b;
+  --cor-lateral-linha: #24282d;
+  --cor-carrinho: #08090a;
+  --cor-painel: #16181b;
+  --cor-painel-2: #1f2226;
+  --cor-linha: #2a2e33;
+  --cor-texto: #f5f7f7;
+  --cor-texto-apagado: #8b939b;
+  --cor-destaque: #1fc8db;
+  --cor-destaque-hover: #5ee3f0;
+  --cor-destaque-texto: #04191c;
+  --cor-preco: #ffd23f;
+  --cor-perigo-acao: #d63a25;
+  --cor-perigo-acao-hover: #ee4d36;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #ab2e1e;
+}
+
+[data-tema="fornalha"] {
+  color-scheme: dark;
+  --cor-fundo: #120d0c;
+  --cor-lateral: #171110;
+  --cor-lateral-texto: #fbf3ee;
+  --cor-lateral-apagado: #a8948c;
+  --cor-lateral-linha: #332622;
+  --cor-carrinho: #0e0a09;
+  --cor-painel: #1e1715;
+  --cor-painel-2: #2a201d;
+  --cor-linha: #3a2c28;
+  --cor-texto: #fbf3ee;
+  --cor-texto-apagado: #a8948c;
+  --cor-destaque: #d63a25;
+  --cor-destaque-hover: #ee4d36;
+  --cor-destaque-texto: #ffffff;
+  --cor-preco: #ffc845;
+  --cor-perigo-acao: #d63a25;
+  --cor-perigo-acao-hover: #ee4d36;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #ab2e1e;
+}
+
+[data-tema="meia-noite"] {
+  color-scheme: dark;
+  --cor-fundo: #0c0e14;
+  --cor-lateral: #10131b;
+  --cor-lateral-texto: #f5f3ea;
+  --cor-lateral-apagado: #9096a8;
+  --cor-lateral-linha: #262b3a;
+  --cor-carrinho: #0a0c11;
+  --cor-painel: #171b26;
+  --cor-painel-2: #212635;
+  --cor-linha: #2c3244;
+  --cor-texto: #f5f3ea;
+  --cor-texto-apagado: #9096a8;
+  --cor-destaque: #f5c518;
+  --cor-destaque-hover: #ffd84d;
+  --cor-destaque-texto: #1a1400;
+  --cor-preco: #ffd84d;
+  --cor-perigo-acao: #d63a25;
+  --cor-perigo-acao-hover: #ee4d36;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #ab2e1e;
+}
+
+[data-tema="prisma"] {
+  color-scheme: dark;
+  --cor-fundo: #110c1f;
+  --cor-lateral: #150f27;
+  --cor-lateral-texto: #f4f0ff;
+  --cor-lateral-apagado: #a397c9;
+  --cor-lateral-linha: #2b2248;
+  --cor-carrinho: #0d0918;
+  --cor-painel: #1b1430;
+  --cor-painel-2: #251c40;
+  --cor-linha: #342954;
+  --cor-texto: #f4f0ff;
+  --cor-texto-apagado: #a397c9;
+  --cor-destaque: #c42f7f;
+  --cor-destaque-hover: #e0479a;
+  --cor-destaque-texto: #ffffff;
+  --cor-preco: #8ea8ff;
+  --cor-perigo-acao: #c42f7f;
+  --cor-perigo-acao-hover: #e0479a;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #9d2666;
+}
+
+[data-tema="areia"] {
+  color-scheme: light;
+  --cor-fundo: #f6f3ec;
+  --cor-lateral: #101417;
+  --cor-lateral-texto: #f3f5f6;
+  --cor-lateral-apagado: #8d969d;
+  --cor-lateral-linha: #242a2f;
+  --cor-carrinho: #fbf9f5;
+  --cor-painel: #ffffff;
+  --cor-painel-2: #efeae0;
+  --cor-linha: #e0d9cb;
+  --cor-texto: #1a1d20;
+  --cor-texto-apagado: #6b6f73;
+  --cor-destaque: #077d8e;
+  --cor-destaque-hover: #0a97ab;
+  --cor-destaque-texto: #ffffff;
+  --cor-preco: #c2410c;
+  --cor-perigo-acao: #c8321f;
+  --cor-perigo-acao-hover: #df3f2a;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #a02819;
+}
+
+[data-tema="ardosia"] {
+  color-scheme: dark;
+  --cor-fundo: #111418;
+  --cor-lateral: #15191e;
+  --cor-lateral-texto: #eef1f4;
+  --cor-lateral-apagado: #8c96a1;
+  --cor-lateral-linha: #262c33;
+  --cor-carrinho: #0e1114;
+  --cor-painel: #1a1f25;
+  --cor-painel-2: #232a31;
+  --cor-linha: #2d343c;
+  --cor-texto: #eef1f4;
+  --cor-texto-apagado: #8c96a1;
+  --cor-destaque: #2f6fed;
+  --cor-destaque-hover: #4f86ff;
+  --cor-destaque-texto: #ffffff;
+  --cor-preco: #7fa8ff;
+  --cor-perigo-acao: #d63a25;
+  --cor-perigo-acao-hover: #ee4d36;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #ab2e1e;
+}
+
+[data-tema="absinto"] {
+  color-scheme: dark;
+  --cor-fundo: #0b1311;
+  --cor-lateral: #0f1916;
+  --cor-lateral-texto: #eaf5f0;
+  --cor-lateral-apagado: #86a397;
+  --cor-lateral-linha: #1f2e29;
+  --cor-carrinho: #09100e;
+  --cor-painel: #13201c;
+  --cor-painel-2: #1b2b26;
+  --cor-linha: #253832;
+  --cor-texto: #eaf5f0;
+  --cor-texto-apagado: #86a397;
+  --cor-destaque: #22b07d;
+  --cor-destaque-hover: #3fcf98;
+  --cor-destaque-texto: #03140d;
+  --cor-preco: #5fe0ad;
+  --cor-perigo-acao: #d63a25;
+  --cor-perigo-acao-hover: #ee4d36;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #ab2e1e;
+}
+
+[data-tema="borgonha"] {
+  color-scheme: dark;
+  --cor-fundo: #140b0e;
+  --cor-lateral: #1a0e12;
+  --cor-lateral-texto: #f6ece8;
+  --cor-lateral-apagado: #a98f93;
+  --cor-lateral-linha: #33202a;
+  --cor-carrinho: #10080b;
+  --cor-painel: #1f1216;
+  --cor-painel-2: #2b1a20;
+  --cor-linha: #3b2630;
+  --cor-texto: #f6ece8;
+  --cor-texto-apagado: #a98f93;
+  --cor-destaque: #a3294f;
+  --cor-destaque-hover: #c03a63;
+  --cor-destaque-texto: #ffffff;
+  --cor-preco: #e0bd78;
+  --cor-perigo-acao: #a3294f;
+  --cor-perigo-acao-hover: #c03a63;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #82213f;
+}
+
+[data-tema="alto-contraste"] {
+  color-scheme: dark;
+  --cor-fundo: #000000;
+  --cor-lateral: #000000;
+  --cor-lateral-texto: #ffffff;
+  --cor-lateral-apagado: #c8c8c8;
+  --cor-lateral-linha: #5a5a5a;
+  --cor-carrinho: #000000;
+  --cor-painel: #111111;
+  --cor-painel-2: #1e1e1e;
+  --cor-linha: #6a6a6a;
+  --cor-texto: #ffffff;
+  --cor-texto-apagado: #cfcfcf;
+  --cor-destaque: #ffe14d;
+  --cor-destaque-hover: #fff07a;
+  --cor-destaque-texto: #000000;
+  --cor-preco: #ffe14d;
+  --cor-perigo-acao: #ff6b5b;
+  --cor-perigo-acao-hover: #ff8578;
+  --cor-perigo-acao-texto: #000000;
+  --cor-destaque-pressionado: #cc5649;
+}
+
+[data-tema="nanquim"] {
+  color-scheme: light;
+  --cor-fundo: #f4f4f2;
+  --cor-lateral: #fbfbfa;
+  --cor-lateral-texto: #18181b;
+  --cor-lateral-apagado: #6b6b70;
+  --cor-lateral-linha: #e4e4e0;
+  --cor-carrinho: #fbfbfa;
+  --cor-painel: #ffffff;
+  --cor-painel-2: #efefec;
+  --cor-linha: #e2e2de;
+  --cor-texto: #18181b;
+  --cor-texto-apagado: #66666c;
+  --cor-destaque: #18181b;
+  --cor-destaque-hover: #3f3f46;
+  --cor-destaque-texto: #ffffff;
+  --cor-preco: #18181b;
+  --cor-perigo-acao: #c2261b;
+  --cor-perigo-acao-hover: #d93427;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #9b1e16;
+}
+
+[data-tema="lavanda"] {
+  color-scheme: light;
+  --cor-fundo: #f3f1fa;
+  --cor-lateral: #241f3a;
+  --cor-lateral-texto: #f2effc;
+  --cor-lateral-apagado: #a59fc4;
+  --cor-lateral-linha: #362f55;
+  --cor-carrinho: #faf9fd;
+  --cor-painel: #ffffff;
+  --cor-painel-2: #ece8f7;
+  --cor-linha: #ddd7ee;
+  --cor-texto: #1f1b2e;
+  --cor-texto-apagado: #645e7a;
+  --cor-destaque: #6544d6;
+  --cor-destaque-hover: #7a5cf0;
+  --cor-destaque-texto: #ffffff;
+  --cor-preco: #6544d6;
+  --cor-perigo-acao: #c8321f;
+  --cor-perigo-acao-hover: #df3f2a;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #a02819;
+}
+
+[data-tema="spritz"] {
+  color-scheme: light;
+  --cor-fundo: #fbf6f1;
+  --cor-lateral: #1d1a17;
+  --cor-lateral-texto: #f7f2ec;
+  --cor-lateral-apagado: #9a918a;
+  --cor-lateral-linha: #322d29;
+  --cor-carrinho: #fffdfa;
+  --cor-painel: #ffffff;
+  --cor-painel-2: #f3ece4;
+  --cor-linha: #e8dfd4;
+  --cor-texto: #1f1a16;
+  --cor-texto-apagado: #6f665e;
+  --cor-destaque: #ff8a2a;
+  --cor-destaque-hover: #ff9f4d;
+  --cor-destaque-texto: #2a1300;
+  --cor-preco: #c24d06;
+  --cor-perigo-acao: #c8321f;
+  --cor-perigo-acao-hover: #df3f2a;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #a02819;
+}
+
+[data-tema="ultravioleta"] {
+  color-scheme: dark;
+  --cor-fundo: #0d0b1a;
+  --cor-lateral: #131027;
+  --cor-lateral-texto: #f2eeff;
+  --cor-lateral-apagado: #8f87c2;
+  --cor-lateral-linha: #2a2450;
+  --cor-carrinho: #0a0814;
+  --cor-painel: #1a1633;
+  --cor-painel-2: #241f45;
+  --cor-linha: #322b5c;
+  --cor-texto: #f2eeff;
+  --cor-texto-apagado: #8f87c2;
+  --cor-destaque: #e0399b;
+  --cor-destaque-hover: #ff55b4;
+  --cor-destaque-texto: #ffffff;
+  --cor-preco: #ff55b4;
+  --cor-perigo-acao: #e0399b;
+  --cor-perigo-acao-hover: #ff55b4;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #b32e7c;
+}
+
+[data-tema="garrafa"] {
+  color-scheme: light;
+  --cor-fundo: #e8eee9;
+  --cor-lateral: #1d3b30;
+  --cor-lateral-texto: #f3f7f4;
+  --cor-lateral-apagado: #9fb8ab;
+  --cor-lateral-linha: #2e5242;
+  --cor-carrinho: #f8faf8;
+  --cor-painel: #ffffff;
+  --cor-painel-2: #eef3ef;
+  --cor-linha: #cfdad2;
+  --cor-texto: #1b2a23;
+  --cor-texto-apagado: #5d7266;
+  --cor-destaque: #b8680c;
+  --cor-destaque-hover: #d27d14;
+  --cor-destaque-texto: #ffffff;
+  --cor-preco: #d27d14;
+  --cor-perigo-acao: #b8680c;
+  --cor-perigo-acao-hover: #d27d14;
+  --cor-perigo-acao-texto: #ffffff;
+  --cor-destaque-pressionado: #93530a;
+}

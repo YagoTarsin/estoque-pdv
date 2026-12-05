@@ -1,0 +1,19 @@
+# Valida as migrações num PostgreSQL 16 limpo (schema + seed de dev) a cada push.
+name: schema
+on: [push, pull_request]
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_DB: masmorra, POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migrar (schema + seed de dev)
+        run: >
+          docker run --rm --network host -v "$PWD/migrations:/flyway/sql:ro" -v "$PWD/dev:/flyway/dev:ro" flyway/flyway:11
+          -url=jdbc:postgresql://localhost:5432/masmorra -user=postgres -password=postgres
+          -locations=filesystem:/flyway/sql,filesystem:/flyway/dev migrate

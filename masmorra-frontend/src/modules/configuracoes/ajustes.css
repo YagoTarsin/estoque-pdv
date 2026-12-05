@@ -1,0 +1,391 @@
+/*
+ * Visual novo das janelas de Ajustes (Categorias, Combos, Cozinha, Impressoras, Tipos de perda, Usuários).
+ * Usado com <style scoped src="./ajustes.css">. Lista em cartões, barra de ferramentas, chaves liga/desliga e rodapé.
+ */
+.gerenciador {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+.explica {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cor-texto-apagado);
+}
+
+/* barra: busca/contagem à esquerda, ação principal à direita */
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.barra .busca {
+  flex: 1;
+  min-width: 0;
+}
+.barra .busca input {
+  height: 44px;
+}
+.barra .contagem {
+  flex: 1;
+  font-size: 13px;
+  color: var(--cor-texto-apagado);
+}
+.novo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* lista em cartão */
+.lista-aj {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-l);
+  background: var(--cor-carrinho);
+}
+.linha-aj {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  transition: background var(--transicao);
+}
+.linha-aj + .linha-aj::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  background: var(--cor-linha);
+}
+.linha-aj.clicavel {
+  cursor: pointer;
+}
+.linha-aj.clicavel:hover {
+  background: var(--cor-painel-2);
+}
+.linha-aj.clicavel:hover::before,
+.linha-aj.clicavel:hover + .linha-aj::before {
+  opacity: 0;
+}
+.miniatura {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--cor-painel-2);
+  overflow: hidden;
+}
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--cor-painel-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+.texto-aj {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.texto-aj strong {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.texto-aj small {
+  font-size: 12px;
+  color: var(--cor-texto-apagado);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chips-aj {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip-aj {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--cor-painel-2);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cor-texto-apagado);
+  white-space: nowrap;
+}
+.chip-aj.forte {
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+.chip-aj.ok {
+  color: var(--cor-sucesso);
+  background: color-mix(in srgb, var(--cor-sucesso) 14%, transparent);
+}
+.chip-aj.alerta {
+  color: var(--cor-alerta);
+  background: color-mix(in srgb, var(--cor-alerta) 14%, transparent);
+}
+.valor-aj {
+  flex: none;
+  display: grid;
+  gap: 2px;
+  text-align: right;
+}
+.valor-aj b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.valor-aj small {
+  font-size: 12px;
+  color: var(--cor-texto-apagado);
+}
+.acoes-aj {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.icone-aj {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--cor-texto-apagado);
+  cursor: pointer;
+}
+.icone-aj:hover:not(:disabled) {
+  background: var(--cor-painel-2);
+  color: var(--cor-texto);
+}
+.icone-aj.perigo:hover:not(:disabled) {
+  color: var(--cor-perigo);
+}
+.icone-aj:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.seta-aj {
+  flex: none;
+  color: var(--cor-texto-apagado);
+}
+.vazio-aj {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  margin: 0;
+  padding: 40px 16px;
+  border: 1px dashed var(--cor-linha);
+  border-radius: var(--raio-l);
+  text-align: center;
+  font-size: 14px;
+  color: var(--cor-texto-apagado);
+}
+.vazio-aj strong {
+  color: var(--cor-texto);
+}
+
+/* formulários */
+.form-aj {
+  display: grid;
+  gap: 16px;
+}
+.form-aj .campo {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.campo-rotulo i {
+  font-style: normal;
+  font-weight: 400;
+  text-transform: none;
+}
+.entrada.grande {
+  height: 50px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.duas-aj {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* chave liga/desliga numa linha com explicação */
+.chave-aj {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--raio-m);
+  background: var(--cor-carrinho);
+  cursor: pointer;
+}
+.chave-aj > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.chave-aj strong {
+  font-size: 14px;
+}
+.chave-aj small {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--cor-texto-apagado);
+}
+.chave-aj input,
+.so-chave input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.trilho-chave {
+  flex: none;
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 999px;
+  background: var(--cor-painel-2);
+  transition: background var(--transicao), border-color var(--transicao);
+}
+.trilho-chave i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--cor-texto-apagado);
+  transition: transform var(--transicao), background var(--transicao);
+}
+input:checked + .trilho-chave {
+  border-color: var(--cor-texto);
+  background: var(--cor-texto);
+}
+input:checked + .trilho-chave i {
+  transform: translateX(18px);
+  background: var(--cor-fundo);
+}
+input:focus-visible + .trilho-chave {
+  outline: 2px solid var(--cor-texto);
+  outline-offset: 2px;
+}
+input:disabled + .trilho-chave {
+  opacity: 0.5;
+}
+.so-chave {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+/* escolha em cartões (segmentado grande) */
+.opcoes-aj {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.opcoes-aj button {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-m);
+  background: var(--cor-painel-2);
+  color: var(--cor-texto);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.opcoes-aj button strong {
+  font-size: 14px;
+}
+.opcoes-aj button small {
+  font-size: 12px;
+  line-height: 1.3;
+  opacity: 0.7;
+}
+.opcoes-aj button.ativa {
+  border-color: var(--cor-texto);
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+.opcoes-aj button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.link-perigo {
+  justify-self: start;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--cor-perigo);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.acao {
+  min-width: 150px;
+  height: 46px;
+  border-radius: 14px;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .barra {
+    flex-wrap: wrap;
+  }
+  .barra .busca {
+    flex: 1 1 100%;
+    order: 2;
+  }
+  .lista-aj {
+    border-radius: 16px;
+  }
+  .linha-aj {
+    gap: 10px;
+    padding: 8px;
+  }
+  .duas-aj {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .acao {
+    min-width: 0;
+  }
+}
